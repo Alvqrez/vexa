@@ -236,7 +236,15 @@ class _ProfileHero extends ConsumerWidget {
                         colors: [AppColors.accent, AppColors.emeraldDim],
                       ),
                 image: hasPhoto
-                    ? DecorationImage(image: FileImage(file), fit: BoxFit.cover)
+                    ? DecorationImage(
+                        image: ResizeImage(
+                          FileImage(file),
+                          width: (208 * MediaQuery.devicePixelRatioOf(context))
+                              .round(),
+                          policy: ResizeImagePolicy.fit,
+                        ),
+                        fit: BoxFit.cover,
+                      )
                     : null,
               ),
               alignment: Alignment.center,

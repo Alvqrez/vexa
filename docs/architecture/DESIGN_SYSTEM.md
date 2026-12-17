@@ -50,6 +50,14 @@ the hero. The approved concept lives in a claude.ai Design canvas
 | **Medio** | Blur only on chrome: tab capsule, "+" circle, sheets. Cards use a slightly more opaque simulated glass | Smooth scrolling on mid-range devices |
 | **Bajo** | No blur; solid surfaces (`card` / `cardElevated`) | Older or low-power devices |
 
+**Performance.** Every page has one `BackdropGroup` (`VxPageGroup`, set by
+the route transitions and the tab shell). Glass cards and controls use
+`BackdropFilter.grouped`, so the engine blurs once per page; chrome (tab
+bar, sheets, dialogs) overlaps cards and keeps its own blur. During a route
+or tab change only the incoming page animates, and the previous one stays
+still beneath it. Offstage tabs have their tickers paused (`TickerMode`).
+Photos are decoded near their display size (`cacheWidth` / `ResizeImage`).
+
 The level is stored in LocalPrefs (`settings_visual_quality`), with a static
 mirror in `AppVisual.quality`. `glassBlurs(quality, role)` decides; it is
 unit-tested. A glass surface declares its role: `card`, `control` or `chrome`.

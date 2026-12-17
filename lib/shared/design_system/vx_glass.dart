@@ -174,6 +174,26 @@ bool glassBlurs(VisualQuality quality, VxGlassRole role) => switch (quality) {
   VisualQuality.low => false,
 };
 
+/// One shared backdrop for every glass card and control of a page, so the
+/// engine blurs once per page instead of once per card. Pages get it from
+/// the route transitions and the tab shell; the key is stable across
+/// rebuilds.
+class VxPageGroup extends StatefulWidget {
+  const VxPageGroup({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<VxPageGroup> createState() => _VxPageGroupState();
+}
+
+class _VxPageGroupState extends State<VxPageGroup> {
+  final _key = BackdropKey();
+
+  @override
+  Widget build(BuildContext context) =>
+      BackdropGroup(backdropKey: _key, child: widget.child);
+}
+
 /// Translucent glass surface.
 class VxGlass extends ConsumerWidget {
   const VxGlass({
@@ -279,14 +299,17 @@ class VxGlass extends ConsumerWidget {
         outer: const ColorFilter.matrix(_saturate170),
         inner: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
       );
+      // Cards and controls never overlap each other on a page, so they share
+      // one backdrop read per page (`BackdropGroup` set up by the shell and
+      // the route transitions): one blur pass instead of one per card, which
+      // keeps transitions and scrolling smooth. Chrome (tab bar, sheets,
+      // dialogs) overlaps cards, so it keeps its own read.
+      final Widget filtered = role == VxGlassRole.chrome
+          ? BackdropFilter(filter: filter, child: body)
+          : BackdropFilter.grouped(filter: filter, child: body);
       body = circle
-          ? ClipOval(
-              child: BackdropFilter(filter: filter, child: body),
-            )
-          : ClipRRect(
-              borderRadius: borderRadius!,
-              child: BackdropFilter(filter: filter, child: body),
-            );
+          ? ClipOval(child: filtered)
+          : ClipRRect(borderRadius: borderRadius!, child: filtered);
     }
 
     if (!shadow) return body;

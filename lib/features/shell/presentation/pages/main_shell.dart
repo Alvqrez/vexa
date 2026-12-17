@@ -659,10 +659,15 @@ class _QuickAddFabState extends ConsumerState<_QuickAddFab>
 
 // ── Fade-in tab switcher (replaces IndexedStack) ──────────────────────────────
 //
-// • Paints only the ACTIVE page (all others are Offstage after fade-out)
-// • RepaintBoundary isolates each page's repaint layer
-// • 200ms cross-fade on tab switch
-// • No widget state is lost (all pages remain in the tree)
+// • All pages stay in the tree (no state is lost), keyed so they can be
+//   reordered without rebuilding.
+// • On a switch the incoming page is painted on top and fades/slides in;
+//   the previous page stays still beneath it (pages are opaque) and goes
+//   offstage when the fade ends. Only ONE page animates, and the hidden
+//   ones are offstage, so the glass blur work per frame is about halved.
+// • Offstage pages have their tickers paused (`TickerMode`), so their
+//   animations (e.g. the streak flame) do not run in the background.
+// • Each page has its own `BackdropGroup`: its glass cards share one blur.
 
 class _FadeIndexedStack extends StatefulWidget {
   const _FadeIndexedStack({required this.index, required this.children});
@@ -674,87 +679,102 @@ class _FadeIndexedStack extends StatefulWidget {
 }
 
 class _FadeIndexedStackState extends State<_FadeIndexedStack>
-    with TickerProviderStateMixin {
-  late final List<AnimationController> _ctrls;
-  late final List<CurvedAnimation> _anims;
-  late final List<Animation<Offset>> _slideAnims;
-  late final List<bool> _visible;
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 240),
+    value: 1,
+  );
+  late final CurvedAnimation _fade = CurvedAnimation(
+    parent: _ctrl,
+    curve: Curves.easeOutCubic,
+  );
+  late final Animation<Offset> _slide = Tween<Offset>(
+    begin: const Offset(0, 0.03),
+    end: Offset.zero,
+  ).animate(_fade);
+  late final List<BackdropKey> _keys = List.generate(
+    widget.children.length,
+    (_) => BackdropKey(),
+  );
+
+  /// Page under the incoming one while it fades in.
+  int? _previous;
 
   @override
   void initState() {
     super.initState();
-    final n = widget.children.length;
-    _visible = List.generate(n, (i) => i == widget.index);
-    _ctrls = List.generate(n, (i) {
-      final ctrl = AnimationController(
-        vsync: this,
-        duration: const Duration(milliseconds: 280),
-        value: i == widget.index ? 1.0 : 0.0,
-      );
-      ctrl.addStatusListener((status) {
-        if (!mounted) return;
-        if (status == AnimationStatus.dismissed) {
-          setState(() => _visible[i] = false);
-        }
-      });
-      return ctrl;
+    _ctrl.addStatusListener((status) {
+      if (status == AnimationStatus.completed && _previous != null) {
+        if (mounted) setState(() => _previous = null);
+      }
     });
-    // Cache CurvedAnimation and slide animations to avoid re-creating (and
-    // leaking) animation objects on every build call.
-    _anims = List.generate(
-      n,
-      (i) => CurvedAnimation(
-        parent: _ctrls[i],
-        curve: Curves.easeOutCubic,
-        reverseCurve: Curves.easeInCubic,
-      ),
-    );
-    _slideAnims = List.generate(
-      n,
-      (i) => Tween<Offset>(
-        begin: const Offset(0, 0.03),
-        end: Offset.zero,
-      ).animate(_anims[i]),
-    );
   }
 
   @override
   void didUpdateWidget(_FadeIndexedStack old) {
     super.didUpdateWidget(old);
-    if (old.index != widget.index) {
-      setState(() => _visible[widget.index] = true);
-      _ctrls[old.index].reverse();
-      _ctrls[widget.index].forward();
+    if (old.index == widget.index) return;
+    if (!AppMotion.enabled) {
+      _ctrl.value = 1;
+      _previous = null;
+      return;
     }
+    _previous = old.index;
+    _ctrl.forward(from: 0);
   }
 
   @override
   void dispose() {
-    for (final a in _anims) {
-      a.dispose();
-    }
-    for (final c in _ctrls) {
-      c.dispose();
-    }
+    _fade.dispose();
+    _ctrl.dispose();
     super.dispose();
   }
 
+  static const _still = AlwaysStoppedAnimation<double>(1);
+  static const _noSlide = AlwaysStoppedAnimation<Offset>(Offset.zero);
+
   @override
   Widget build(BuildContext context) {
+    final current = widget.index;
+    final previous = _previous;
+    final order = [
+      for (var i = 0; i < widget.children.length; i++)
+        if (i != current && i != previous) i,
+      if (previous != null) previous,
+      current,
+    ];
     return Stack(
       fit: StackFit.expand,
-      children: List.generate(widget.children.length, (i) {
-        return Offstage(
-          offstage: !_visible[i],
-          child: FadeTransition(
-            opacity: _anims[i],
-            child: SlideTransition(
-              position: _slideAnims[i],
-              child: RepaintBoundary(child: widget.children[i]),
+      children: [
+        for (final i in order)
+          KeyedSubtree(
+            key: ValueKey(i),
+            child: _page(i, visible: i == current || i == previous),
+          ),
+      ],
+    );
+  }
+
+  Widget _page(int i, {required bool visible}) {
+    final incoming = i == widget.index;
+    return TickerMode(
+      enabled: visible,
+      child: Offstage(
+        offstage: !visible,
+        child: FadeTransition(
+          opacity: incoming ? _fade : _still,
+          child: SlideTransition(
+            position: incoming ? _slide : _noSlide,
+            child: RepaintBoundary(
+              child: BackdropGroup(
+                backdropKey: _keys[i],
+                child: widget.children[i],
+              ),
             ),
           ),
-        );
-      }),
+        ),
+      ),
     );
   }
 }

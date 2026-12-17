@@ -178,7 +178,13 @@ class _AvatarButton extends ConsumerWidget {
           width: 40,
           height: 40,
           child: hasPhoto
-              ? Image.file(file, fit: BoxFit.cover)
+              ? Image.file(
+                  file,
+                  fit: BoxFit.cover,
+                  // Decode near display size (x2: a landscape photo still fills the circle).
+                  cacheWidth: (80 * MediaQuery.devicePixelRatioOf(context))
+                      .round(),
+                )
               : Container(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(

@@ -448,7 +448,12 @@ class _ProfileAvatar extends StatelessWidget {
         width: size,
         height: size,
         child: hasPhoto
-            ? Image.file(file, fit: BoxFit.cover)
+            ? Image.file(
+                file,
+                fit: BoxFit.cover,
+                cacheWidth: (size * 2 * MediaQuery.devicePixelRatioOf(context))
+                    .round(),
+              )
             : Container(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(

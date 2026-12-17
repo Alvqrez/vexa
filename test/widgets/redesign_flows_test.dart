@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vexa_finance/features/wallet/presentation/pages/wallet_page.dart';
 import 'package:vexa_finance/core/data/local_prefs_service.dart';
 import 'package:vexa_finance/core/providers/appearance_provider.dart';
 import 'package:vexa_finance/features/accounts/presentation/pages/account_detail_page.dart';
@@ -161,6 +162,24 @@ void main() {
         tester, () => find.byType(QuickAddPage).evaluate().isNotEmpty);
     expect(tester.widget<QuickAddPage>(find.byType(QuickAddPage))
         .initialAccountId, last.id);
+    await h.dispose(tester);
+  });
+
+  testWidgets('Tabs: hidden tabs are offstage with their animations paused',
+      (tester) async {
+    final h = await AppHarness.start(tester);
+    bool ticking(Finder _) => TickerMode.valuesOf(
+            tester.element(find.byType(WalletPage, skipOffstage: false)))
+        .enabled;
+    expect(ticking(find.byType(WalletPage)), isFalse);
+    expect(find.byType(WalletPage), findsNothing); // offstage
+
+    await tester.tap(navItem('Cuentas'));
+    await h.settle(tester, rounds: 3);
+    expect(ticking(find.byType(WalletPage)), isTrue);
+    expect(find.byType(WalletPage), findsOneWidget);
+    // Inicio went offstage once the fade ended.
+    expect(find.text('Patrimonio neto'), findsNothing);
     await h.dispose(tester);
   });
 

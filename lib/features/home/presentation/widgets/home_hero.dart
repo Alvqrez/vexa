@@ -62,6 +62,10 @@ class HomeCover extends ConsumerWidget {
               Image.file(
                 File(cover.photoPath!),
                 fit: BoxFit.cover,
+                cacheWidth:
+                    (MediaQuery.sizeOf(context).width *
+                            MediaQuery.devicePixelRatioOf(context))
+                        .round(),
                 errorBuilder: (_, _, _) => const SizedBox.shrink(),
               ),
               DecoratedBox(
