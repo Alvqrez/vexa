@@ -1,465 +1,422 @@
+// Financial calculations — every test exercises PRODUCTION code (models,
+// pure domain functions and the real Riverpod providers on a real Isar
+// database). Expected values were computed by hand and are written out as
+// literals; nothing here re-implements a formula.
+//
+// This file replaces an earlier version whose tests re-derived formulas
+// inline without importing the app (see docs/architecture/AUDIT.md, A2).
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:isar/isar.dart';
+import 'package:vexa_finance/core/data/isar_service.dart';
+import 'package:vexa_finance/core/data/local_prefs_service.dart';
+import 'package:vexa_finance/core/providers/isar_provider.dart';
+import 'package:vexa_finance/features/budget/presentation/providers/budget_provider.dart';
+import 'package:vexa_finance/features/coach/domain/vexa_score_calculator.dart';
+import 'package:vexa_finance/features/goals/domain/models/financial_goal.dart';
+import 'package:vexa_finance/features/home/domain/ledger_math.dart';
+import 'package:vexa_finance/features/home/domain/models/transaction.dart';
+import 'package:vexa_finance/features/home/presentation/providers/home_provider.dart';
+import 'package:vexa_finance/features/investments/domain/money.dart';
+import 'package:vexa_finance/features/investments/domain/models/investment_models.dart';
+import 'package:vexa_finance/features/investments/domain/portfolio_engine.dart';
+import 'package:vexa_finance/features/loans/domain/models/loan.dart';
+import 'package:vexa_finance/features/subscriptions/domain/models/subscription.dart';
+
+import 'helpers/test_isar.dart';
+
+int _n = 0;
+Transaction tx(double amount, DateTime date,
+        {bool income = false, String cat = 'wc1', String? sub, String? acc}) =>
+    Transaction(
+      id: 'tx${_n++}',
+      merchant: 'm',
+      amount: amount,
+      type: income ? TransactionType.income : TransactionType.expense,
+      category: cat,
+      subcategoryId: sub,
+      date: date,
+      accountId: acc,
+    );
+
+FinancialGoal goal(double current, double target) => FinancialGoal(
+      id: 'g',
+      title: 'g',
+      icon: Icons.flag,
+      color: Colors.green,
+      current: current,
+      target: target,
+      deadline: DateTime(2030),
+    );
+
+Loan loan(double amount, double paid) => Loan(
+      id: 'l',
+      name: 'l',
+      amount: amount,
+      paidAmount: paid,
+      type: LoanType.lentByMe,
+      date: DateTime(2026),
+      icon: Icons.handshake,
+      color: Colors.blue,
+    );
+
+BudgetItemWithSpent budget(double limit, double spent) => BudgetItemWithSpent(
+      item: BudgetItem(
+          id: 'b', name: 'b', icon: Icons.pie_chart, color: Colors.red, limit: limit),
+      spent: spent,
+    );
+
+Subscription subscription(double amount, SubscriptionFrequency f) => Subscription(
+      id: 's',
+      name: 's',
+      amount: amount,
+      nextBillingDate: DateTime(2026, 7, 1),
+      category: 'wc4',
+      icon: Icons.music_note,
+      color: Colors.purple,
+      frequency: f,
+    );
 
 void main() {
-  group('Financial Calculations - Critical Tests', () {
+  // ── Income / expenses / breakdown ─────────────────────────────────────────
+  group('computePeriodStats', () {
+    final txs = [
+      tx(1850.00, DateTime(2026, 6, 1), income: true, cat: 'wc7'),
+      tx(0.10, DateTime(2026, 6, 2), cat: 'wc1', sub: 's1'),
+      tx(0.20, DateTime(2026, 6, 3), cat: 'wc1', sub: 's1'),
+      tx(62.40, DateTime(2026, 6, 4), cat: 'wc1'),
+      tx(48.00, DateTime(2026, 6, 30, 23, 59), cat: 'wc2'),
+      tx(999.99, DateTime(2026, 5, 31, 23, 59), cat: 'wc2'), // other month
+      tx(300.00, DateTime(2026, 7, 1), income: true), // other month
+    ];
+    final s = computePeriodStats(txs, year: 2026, month: 6);
 
-    // ─── GOAL PROGRESS TESTS ───────────────────────────────────────────────
-
-    group('Goal Progress Calculation', () {
-      test('progress is 0 when target is 0', () {
-        // PREVENTS: Division by zero crash
-        const target = 0.0;
-        const current = 100.0;
-
-        final progress = target > 0 ? (current / target).clamp(0.0, 1.0) : 0.0;
-
-        expect(progress, 0.0);
-      });
-
-      test('progress is correct for partial completion', () {
-        const target = 1000.0;
-        const current = 500.0;
-
-        final progress = (current / target).clamp(0.0, 1.0);
-
-        expect(progress, 0.5);
-      });
-
-      test('progress clamps to 1.0 when exceeded', () {
-        const target = 100.0;
-        const current = 150.0;
-
-        final progress = (current / target).clamp(0.0, 1.0);
-
-        expect(progress, 1.0);
-      });
-
-      test('isCompleted is false when target is 0', () {
-        const target = 0.0;
-        const current = 100.0;
-
-        final isCompleted = target > 0 && current >= target;
-
-        expect(isCompleted, false);
-      });
+    test('sums only the month, exactly', () {
+      expect(s.income, 1850.00);
+      expect(s.expenses, 110.70); // 0.10 + 0.20 + 62.40 + 48.00
+      expect(s.net, 1739.30);
     });
 
-    // ─── LOAN CALCULATIONS ──────────────────────────────────────────────────
-
-    group('Loan Remaining Amount', () {
-      test('remaining is clamped to 0', () {
-        const amount = 1000.0;
-        const paid = 1500.0; // Over-paid
-
-        final remaining = (amount - paid).clamp(0.0, double.infinity);
-
-        expect(remaining, 0.0);
-      });
-
-      test('isSettled with double precision tolerance', () {
-        // PREVENTS: Floating point precision issues
-        const remaining = 0.00000001; // Very small but > 0
-
-        final isSettled = remaining <= 0.01;
-
-        expect(isSettled, true); // Allows 1 cent tolerance
-      });
-
-      test('remaining calculates correctly', () {
-        const amount = 5000.0;
-        const paid = 2000.0;
-
-        final remaining = (amount - paid).clamp(0.0, double.infinity);
-
-        expect(remaining, 3000.0);
-      });
-
-      test('progress fraction is 0 when amount is 0', () {
-        const amount = 0.0;
-        const paid = 0.0;
-
-        final progressFraction = amount > 0 ? (paid / amount).clamp(0.0, 1.0) : 0.0;
-
-        expect(progressFraction, 0.0);
-      });
+    test('category and subcategory breakdown', () {
+      expect(s.breakdown, {'wc1': 62.70, 'wc2': 48.00});
+      expect(s.subBreakdown['wc1'], {'s1': 0.30, '': 62.40});
     });
 
-    // ─── BUDGET CALCULATIONS ───────────────────────────────────────────────
-
-    group('Budget Ratio Calculation', () {
-      test('ratio is 0 when limit is 0', () {
-        // PREVENTS: Division by zero
-        const limit = 0.0;
-        const spent = 50.0;
-
-        final ratio = limit <= 0 ? 0.0 : (spent / limit).clamp(0.0, 1.0);
-
-        expect(ratio, 0.0);
-      });
-
-      test('ratio is 0 when limit is negative', () {
-        const limit = -100.0;
-        const spent = 50.0;
-
-        final ratio = limit <= 0 ? 0.0 : (spent / limit).clamp(0.0, 1.0);
-
-        expect(ratio, 0.0);
-      });
-
-      test('ratio calculates correctly', () {
-        const limit = 200.0;
-        const spent = 100.0;
-
-        final ratio = (spent / limit).clamp(0.0, 1.0);
-
-        expect(ratio, 0.5);
-      });
-
-      test('ratio clamps to 1.0 when exceeded', () {
-        const limit = 100.0;
-        const spent = 250.0;
-
-        final ratio = (spent / limit).clamp(0.0, 1.0);
-
-        expect(ratio, 1.0);
-      });
-
-      test('isWarning only true when limit > 0 and ratio >= 0.80', () {
-        const limit = 100.0;
-        const spent = 85.0;
-
-        final ratio = (spent / limit).clamp(0.0, 1.0);
-        final isWarning = limit > 0 && ratio >= 0.80;
-
-        expect(isWarning, true);
-      });
-    });
-
-    // ─── PROJECTION CALCULATIONS ────────────────────────────────────────────
-
-    group('Financial Projection Calculations', () {
-      test('linear projection does not accumulate exponentially', () {
-        // PREVENTS: Exponential false growth in predictions
-        const currentBalance = 10000.0;
-        const monthlyNet = 1000.0;
-        const dailyNet = monthlyNet / 30.0;
-
-        var balance = currentBalance;
-        final projections = <double>[balance];
-
-        // Correct way: add 30 days of net flow each iteration
-        for (int days = 30; days <= 90; days += 30) {
-          balance += (dailyNet * 30.0);
-          projections.add(balance);
-        }
-
-        expect(projections[0], 10000.0); // Today
-        expect(projections[1], 11000.0); // +30 days = +$1000
-        expect(projections[2], 12000.0); // +60 days = +$2000
-        expect(projections[3], 13000.0); // +90 days = +$3000
-      });
-
-      test('projection handles negative net flow', () {
-        const currentBalance = 10000.0;
-        const monthlyNet = -500.0; // Negative flow
-        const dailyNet = monthlyNet / 30.0;
-
-        var balance = currentBalance;
-        balance += (dailyNet * 30.0);
-
-        expect(balance, closeTo(9500.0, 0.01));
-      });
-
-      test('average monthly calculation is correct', () {
-        // PREVENTS: Fomula totalIncome / 30 * 30 = totalIncome
-        // The correct interpretation: total of last 30 days IS the average
-        const totalIncome = 3000.0;
-
-        final averageMonthlyIncome = totalIncome; // Not totalIncome / 30 * 30
-
-        expect(averageMonthlyIncome, 3000.0);
-      });
-    });
-
-    // ─── SUBSCRIPTION CALCULATIONS ──────────────────────────────────────────
-
-    group('Subscription Monthly Equivalent', () {
-      test('weekly factor is accurate', () {
-        // 52.14 weeks/year ÷ 12 months = 4.345 weeks/month
-        const weeklyFactor = 52.14 / 12.0;
-        const amount = 10.0; // $10/week
-
-        final monthlyEquivalent = amount * weeklyFactor;
-
-        expect(monthlyEquivalent, closeTo(43.45, 0.01));
-      });
-
-      test('monthly factor is exactly 1.0', () {
-        const monthlyFactor = 1.0;
-        const amount = 100.0;
-
-        final monthlyEquivalent = amount * monthlyFactor;
-
-        expect(monthlyEquivalent, 100.0);
-      });
-
-      test('quarterly factor is 1/3', () {
-        const quarterlyFactor = 1.0 / 3.0;
-        const amount = 300.0; // $300/quarter
-
-        final monthlyEquivalent = amount * quarterlyFactor;
-
-        expect(monthlyEquivalent, closeTo(100.0, 0.01));
-      });
-
-      test('annual factor is 1/12', () {
-        const annualFactor = 1.0 / 12.0;
-        const amount = 1200.0; // $1200/year
-
-        final monthlyEquivalent = amount * annualFactor;
-
-        expect(monthlyEquivalent, 100.0);
-      });
-    });
-
-    // ─── HEALTH SCORE CALCULATIONS ──────────────────────────────────────────
-
-    group('Financial Health Score', () {
-      test('health score with zero income returns 0', () {
-        const income = 0.0;
-
-        final score = income == 0 ? 0.0 : 50.0;
-
-        expect(score, 0.0);
-      });
-
-      test('savings score calculation is correct', () {
-        const income = 1000.0;
-        const savings = 200.0; // 20%
-
-        final savingsRatio = savings / income;
-        final savingsScore = (savingsRatio / 0.20 * 100).clamp(0.0, 100.0);
-
-        expect(savingsScore, 100.0);
-      });
-
-      test('savings score clamps to 100 when exceeds target', () {
-        const income = 1000.0;
-        const savings = 500.0; // 50%, exceeds 20% target
-
-        final savingsRatio = savings / income;
-        final savingsScore = (savingsRatio / 0.20 * 100).clamp(0.0, 100.0);
-
-        expect(savingsScore, 100.0);
-      });
-
-      test('budget score calculation is correct', () {
-        const income = 1000.0;
-        const expenses = 500.0; // 50%
-
-        final spendingRatio = expenses / income;
-        final budgetScore = spendingRatio <= 1.0 ? (1.0 - spendingRatio) * 100 : 0.0;
-
-        expect(budgetScore, 50.0);
-      });
-
-      test('budget score is 0 when spending exceeds income', () {
-        const income = 1000.0;
-        const expenses = 1500.0; // 150%
-
-        final spendingRatio = expenses / income;
-        final budgetScore = spendingRatio <= 1.0 ? (1.0 - spendingRatio) * 100 : 0.0;
-
-        expect(budgetScore, 0.0);
-      });
-
-      test('weighted score calculation', () {
-        const savingsScore = 80.0;
-        const budgetScore = 60.0;
-        const incomeScore = 70.0;
-
-        final score = (savingsScore * 0.40 + budgetScore * 0.40 + incomeScore * 0.20)
-            .clamp(0.0, 100.0);
-
-        // 80×0.40 + 60×0.40 + 70×0.20 = 32 + 24 + 14 = 70
-        expect(score, closeTo(70.0, 0.01));
-      });
-    });
-
-    // ─── VEXA SCORE: BUDGET COMPLIANCE PER ITEM ─────────────────────────────
-    //
-    // Replica la fórmula real de vexaScoreProvider. REGRESIÓN: antes se usaba
-    // `BudgetItemWithSpent.ratio` (acotado a [0,1]), por lo que la rama de
-    // sobregasto (ratio > 1.0) era código muerto y un usuario 300% por encima
-    // del límite puntuaba igual que uno justo en el límite (60). La razón debe
-    // calcularse SIN acotar para penalizar el exceso.
-    group('Vexa Score — budget compliance per item', () {
-      double itemScore(double spent, double limit) {
-        final ratio = spent / limit; // sin acotar
-        if (ratio <= 0.8) return 100;
-        if (ratio <= 1.0) return 100 - (ratio - 0.8) * 200; // 100 → 60
-        return (60 - (ratio - 1.0) * 120).clamp(0.0, 60.0); // 60 → 0
-      }
-
-      test('under 80% of limit scores full marks', () {
-        expect(itemScore(50, 100), 100);
-      });
-
-      test('exactly at limit scores 60', () {
-        expect(itemScore(100, 100), closeTo(60, 0.01));
-      });
-
-      test('moderately over budget scores below 60', () {
-        // 120% → 60 - (0.2 * 120) = 36
-        expect(itemScore(120, 100), closeTo(36, 0.01));
-      });
-
-      test('severely over budget bottoms out at 0 (not 60)', () {
-        // 300% → 60 - (2.0 * 120) = -180 → clamp 0
-        expect(itemScore(300, 100), 0.0);
-        // Confirma que NO se queda en 60 como con la razón acotada.
-        expect(itemScore(300, 100), lessThan(60));
-      });
-    });
-
-    // ─── CASHFLOW PROJECTION: NO DOBLE CONTEO ───────────────────────────────
-    //
-    // REGRESIÓN: el promedio diario incluía los cargos de suscripción (que son
-    // transacciones reales) Y además se sumaban las suscripciones como eventos
-    // discretos → la suscripción se contaba dos veces. La corrección descuenta
-    // el equivalente mensual amortizado del promedio de gasto.
-    group('Cashflow — subscription double-count removal', () {
-      test('amortized subscription is not counted twice', () {
-        // 2 meses de datos: 600 variable + 60 de una suscripción mensual de 30.
-        const rawTotalExpense = 660.0;
-        const histDays = 60;
-        const monthlySubs = 30.0;
-
-        final rawAvgDaily = rawTotalExpense / histDays; // 11.0
-        final dailySubs = monthlySubs / 30.44;
-        final varAvgDaily =
-            (rawAvgDaily - dailySubs).clamp(0.0, double.infinity);
-
-        // Proyección a 30 días = gasto variable + 1 cargo discreto de la sub.
-        final projected30 = varAvgDaily * 30 + monthlySubs;
-        // Naïve (con doble conteo) habría dado 11*30 + 30 = 360.
-        const naive = 11.0 * 30 + 30.0;
-
-        expect(projected30, closeTo(330.43, 0.5)); // ≈ gasto real esperado
-        expect(projected30, lessThan(naive)); // corrige la inflación
-      });
-
-      test('variable average never goes negative', () {
-        const rawAvgDaily = 0.5; // gasto variable muy bajo
-        const monthlySubs = 100.0; // suscripciones altas
-        final dailySubs = monthlySubs / 30.44;
-        final varAvgDaily =
-            (rawAvgDaily - dailySubs).clamp(0.0, double.infinity);
-
-        expect(varAvgDaily, 0.0); // acotado, nunca negativo
-      });
-
-      test('requires real history span, not just a count', () {
-        // 5 movimientos pero todos del mismo día → span 1 → sin proyección.
-        const count = 5;
-        const histDays = 1;
-        expect(count >= 5 && histDays >= 14, false);
-
-        // 6 movimientos repartidos en 20 días → proyección válida.
-        expect(6 >= 5 && 20 >= 14, true);
-      });
-    });
-
-    // ─── INSIGHT "MEJOR MES": MES PARCIAL VS COMPLETO ───────────────────────
-    group('Insight best-savings-month partial guard', () {
-      bool shouldEvaluate(int day, int daysInMonth) =>
-          day / daysInMonth >= 0.66;
-
-      test('skips early in the month', () {
-        expect(shouldEvaluate(3, 30), false); // día 3 de 30
-        expect(shouldEvaluate(15, 31), false); // mitad de mes
-      });
-
-      test('evaluates once the month is mostly elapsed', () {
-        expect(shouldEvaluate(20, 30), true); // 66%
-        expect(shouldEvaluate(28, 28), true); // fin de febrero
-      });
-    });
-
-    // ─── EDGE CASES ──────────────────────────────────────────────────────────
-
-    group('Edge Cases and Precision', () {
-      test('handles very small amounts', () {
-        const amount1 = 0.01;
-        const amount2 = 0.02;
-
-        final sum = amount1 + amount2;
-
-        expect(sum, closeTo(0.03, 0.0001));
-      });
-
-      test('handles very large amounts', () {
-        const amount1 = 1000000.0;
-        const amount2 = 2000000.0;
-
-        final sum = amount1 + amount2;
-
-        expect(sum, 3000000.0);
-      });
-
-      test('clamp prevents negative balances', () {
-        const balance = -500.0;
-
-        final clamped = balance.clamp(0.0, double.infinity);
-
-        expect(clamped, 0.0);
-      });
-
-      test('double division precision', () {
-        const a = 100.0;
-        const b = 3.0;
-
-        final result = a / b;
-
-        expect(result, closeTo(33.333, 0.001));
-      });
+    test('empty month', () {
+      final e = computePeriodStats(const [], year: 2026, month: 6);
+      expect(e.income, 0);
+      expect(e.expenses, 0);
+      expect(e.breakdown, isEmpty);
     });
   });
 
-  // ──────────────────────────────────────────────────────────────────────────
-  // CONSISTENCY VALIDATION TESTS
-  // ──────────────────────────────────────────────────────────────────────────
+  test('sumIncomeExpense is exact over many small amounts', () {
+    final txs = [
+      for (var i = 0; i < 1000; i++) tx(0.01, DateTime(2026, 1, 1)),
+      tx(0.29, DateTime(2026, 1, 1), income: true),
+    ];
+    final t = sumIncomeExpense(txs);
+    expect(t.expenses, 10.00);
+    expect(t.income, 0.29);
+  });
 
-  group('Financial Consistency Validations', () {
-    test('accounting equation: assets = income - expenses', () {
-      const initialBalance = 5000.0;
-      const income = 2000.0;
-      const expenses = 1500.0;
-
-      final finalBalance = initialBalance + income - expenses;
-
-      expect(finalBalance, 5500.0);
+  // ── Balance history ─────────────────────────────────────────────────────────
+  group('reconstructBalanceHistory', () {
+    test('walks back from the current balance undoing each day', () {
+      final now = DateTime(2026, 6, 10, 15);
+      final pts = reconstructBalanceHistory(
+        currentBalance: 1000.00,
+        transactions: [
+          tx(200.00, DateTime(2026, 6, 10, 9), income: true), // today
+          tx(50.25, DateTime(2026, 6, 9)),
+          tx(0.1, DateTime(2026, 6, 8)),
+          tx(0.2, DateTime(2026, 6, 8)),
+        ],
+        now: now,
+        days: 4,
+      );
+      expect(pts.map((p) => p.date.day), [7, 8, 9, 10]);
+      // End of 10th: 1000. End of 9th: 1000 − 200 = 800.
+      // End of 8th: 800 + 50.25 = 850.25. End of 7th: 850.25 + 0.30 = 850.55.
+      expect(pts.map((p) => p.balance), [850.55, 850.25, 800.00, 1000.00]);
     });
 
-    test('total balance = sum of all accounts', () {
-      const accountBalances = [1000.0, 2000.0, 3000.0];
+    test('day keys are calendar days even across a DST change', () {
+      // Europe/Madrid-style DST: 2026-03-29 has 23 hours. Calendar arithmetic
+      // must still produce consecutive midnights.
+      final pts = reconstructBalanceHistory(
+        currentBalance: 0,
+        transactions: const [],
+        now: DateTime(2026, 3, 30, 1),
+        days: 3,
+      );
+      expect(pts.map((p) => p.date),
+          [DateTime(2026, 3, 28), DateTime(2026, 3, 29), DateTime(2026, 3, 30)]);
+    });
+  });
 
-      final totalBalance = accountBalances.fold<double>(0, (sum, a) => sum + a);
+  // ── Goals / loans / budgets / subscriptions (production models) ─────────────
+  group('FinancialGoal', () {
+    test('progress and completion', () {
+      expect(goal(0, 0).progress, 0);
+      expect(goal(0, 0).isCompleted, isFalse);
+      expect(goal(650, 1500).progress, closeTo(0.43333, 1e-5));
+      expect(goal(2000, 1500).progress, 1.0);
+      expect(goal(1500, 1500).isCompleted, isTrue);
+    });
+  });
 
-      expect(totalBalance, 6000.0);
+  group('Loan', () {
+    test('remaining is exact and never negative', () {
+      expect(loan(1200, 400).remainingAmount, 800);
+      expect(loan(100, 33.33 + 33.33 + 33.33).remainingAmount, 0.01);
+      expect(loan(100, 150).remainingAmount, 0);
     });
 
-    test('monthly totals sum correctly', () {
-      final januaryIncome = [100.0, 200.0, 150.0];
-      final februaryIncome = [120.0, 220.0, 130.0];
+    test('settled within the one-cent business tolerance only', () {
+      expect(loan(100, 99.99).isSettled, isTrue);
+      expect(loan(100, 99.98).isSettled, isFalse);
+    });
 
-      final jan = januaryIncome.fold<double>(0, (sum, a) => sum + a);
-      final feb = februaryIncome.fold<double>(0, (sum, a) => sum + a);
-      final total = jan + feb;
+    test('progress fraction guards a zero amount', () {
+      expect(loan(0, 0).progressFraction, 0);
+      expect(loan(200, 50).progressFraction, 0.25);
+    });
+  });
 
-      expect(jan, 450.0);
-      expect(feb, 470.0);
-      expect(total, 920.0);
+  group('Budget progress', () {
+    test('ratio, remaining, warning and over', () {
+      expect(budget(0, 50).ratio, 0);
+      expect(budget(-10, 50).ratio, 0);
+      expect(budget(250, 200).ratio, 0.8);
+      expect(budget(250, 200).isWarning, isTrue);
+      expect(budget(250, 199.99).isWarning, isFalse);
+      expect(budget(250, 300).ratio, 1.0);
+      expect(budget(250, 300).isOver, isTrue);
+      expect(budget(250, 250).isOver, isFalse);
+      expect(budget(250, 62.5).remaining, 187.5);
+      expect(budget(250, 300).remaining, 0);
+    });
+  });
+
+  group('Subscription.monthlyEquivalent', () {
+    test('per frequency, rounded to the cent', () {
+      expect(subscription(9.99, SubscriptionFrequency.monthly).monthlyEquivalent,
+          9.99);
+      // The app's weekly factor is 4.345 weeks/month (52.14 / 12):
+      // 10 × 4.345 = 43.45.
+      expect(subscription(10, SubscriptionFrequency.weekly).monthlyEquivalent,
+          43.45);
+      // 7.99 × 4.345 = 34.71655 → 34.72
+      expect(subscription(7.99, SubscriptionFrequency.weekly).monthlyEquivalent,
+          34.72);
+      // 29.99 / 3 = 9.99666… → 10.00
+      expect(subscription(29.99, SubscriptionFrequency.quarterly)
+          .monthlyEquivalent, 10.00);
+      // 1199 / 12 = 99.91666… → 99.92
+      expect(subscription(1199, SubscriptionFrequency.annual).monthlyEquivalent,
+          99.92);
+    });
+  });
+
+  // ── Vexa Score cross-check (detailed tests in test/coach) ───────────────────
+  test('Vexa Score: a month with no expenses and full savings', () {
+    final now = DateTime(2026, 6, 20);
+    final s = computeVexaScore(
+      income: 1000,
+      expenses: 0,
+      savings: 300,
+      transactions: [tx(1000, DateTime(2026, 6, 1), income: true)],
+      budgets: const [],
+      now: now,
+    );
+    // savings 100, budget (1−0)·100 = 100, consistency 1/12·100 = 8.333…,
+    // excess 100 (<3 days), health 100.
+    expect(s.score, closeTo(25 + 25 + 20 * (1 / 12) + 15 + 15, 1e-9));
+  });
+
+  // ── Investments ─────────────────────────────────────────────────────────────
+  group('Portfolio: average cost, realized and unrealized P/L', () {
+    const cur = 'MXN';
+    final account = InvestmentAccount(
+      id: 'w',
+      name: 'BTC',
+      institution: InvestmentInstitution.bitcoin,
+      currency: cur,
+      valuationMethod: ValuationMethod.marketPriced,
+      createdAt: DateTime.utc(2026, 1, 1),
+    );
+    var seq = 0;
+    InvestmentEntry trade(InvestmentEntryType t, int day, String amount,
+            String qty, String fee) =>
+        InvestmentEntry(
+          id: 'e${seq++}',
+          accountId: 'w',
+          type: t,
+          timestamp: DateTime.utc(2026, 1, day, 12),
+          amount: Money.parse(amount, cur),
+          assetId: 'btc',
+          quantity: Quantity.parse(qty, 8),
+          fee: Money.parse(fee, cur),
+        );
+    final entries = [
+      trade(InvestmentEntryType.buy, 2, '500000.00', '0.5', '1000.00'),
+      trade(InvestmentEntryType.buy, 3, '300000.00', '0.25', '500.00'),
+      trade(InvestmentEntryType.sell, 4, '390000.00', '0.3', '600.00'),
+    ];
+    final v = valueAccount(account, entries,
+        quotes: {
+          'btc': PriceQuote(
+              assetId: 'btc',
+              price: Money.parse('1200000.00', cur),
+              asOf: DateTime.utc(2026, 1, 5),
+              source: 'test'),
+        },
+        now: DateTime.utc(2026, 1, 5));
+    final p = v.positions.single;
+
+    test('position after the sale', () {
+      // basis 501 000 + 300 500 = 801 500 for 0.75; sale removes 0.3/0.75.
+      expect(p.quantity, Quantity.parse('0.45', 8));
+      expect(p.costBasis, Money.parse('480900.00', cur));
+      expect(p.averageCost, Money.parse('1068666.67', cur)); // 480900/0.45
+    });
+
+    test('realized = (390 000 − 600) − 320 600 = 68 800', () {
+      expect(v.realizedPnl, Money.parse('68800.00', cur));
+    });
+
+    test('unrealized = 0.45 × 1 200 000 − 480 900 = 59 100', () {
+      expect(p.marketValue, Money.parse('540000.00', cur));
+      expect(p.unrealizedPnl, Money.parse('59100.00', cur));
+    });
+
+    test('contributions and total return reconcile (R1, R3, R6)', () {
+      // Implicit flows: 501 000 + 300 500 − 389 400 = 412 100.
+      expect(v.netContributions, Money.parse('412100.00', cur));
+      expect(v.value, Money.parse('540000.00', cur));
+      expect(v.totalReturn, Money.parse('127900.00', cur)); // 68 800 + 59 100
+    });
+  });
+
+  group('Currency handling', () {
+    test('mixing currencies is refused, never converted implicitly', () {
+      expect(() => Money.parse('1', 'MXN') + Money.parse('1', 'USD'),
+          throwsA(isA<CurrencyMismatchError>()));
+    });
+
+    test('an explicit conversion rounds half-even once', () {
+      // 100.00 USD × 17.2345 MXN/USD = 1723.45 MXN exactly;
+      // 0.05 USD × 17.25 = 0.8625 → 0.86 (tie → even).
+      final r1 = Money.parse('100.00', 'USD')
+          .mulRatio(BigInt.from(172345), BigInt.from(10000));
+      expect(r1.minor, 172345);
+      final r2 = Money.parse('0.05', 'USD')
+          .mulRatio(BigInt.from(1725), BigInt.from(100));
+      expect(r2.minor, 86);
+    });
+
+    test('JPY has no minor unit; 3 decimals are rejected for MXN', () {
+      expect(Money.parse('1500', 'JPY').minor, 1500);
+      expect(() => Money.parse('1.005', 'MXN'), throwsFormatException);
+    });
+  });
+
+  // ── Real providers on a real database ───────────────────────────────────────
+  group('providers (real Isar)', () {
+    late Isar isar;
+    late ProviderContainer c;
+    setUp(() async {
+      LocalPrefsService.resetForTesting();
+      isar = await openTestIsar();
+      c = ProviderContainer(overrides: [isarProvider.overrideWithValue(isar)]);
+      c.read(accountsProvider);
+      c.read(transactionsProvider);
+      await waitFor(() => c.read(accountsProvider).length == 2);
+    });
+    tearDown(() async {
+      c.dispose();
+      await closeTestIsar(isar);
+    });
+
+    test('add / edit / delete keep balance = Σ effects, exactly', () async {
+      final txs = c.read(transactionsProvider.notifier);
+      final now = DateTime.now();
+      final a = tx(0.1, now, acc: 'wallet_default');
+      final b = tx(0.2, now, acc: 'wallet_default');
+      final inc = tx(1234.56, now, income: true, acc: 'wallet_default');
+      await txs.add(a);
+      await txs.add(b);
+      await txs.add(inc);
+      double wallet() => c
+          .read(accountsProvider)
+          .firstWhere((x) => x.id == 'wallet_default')
+          .balance;
+      expect(wallet(), 1234.26); // 1234.56 − 0.30
+      expect(c.read(totalBalanceProvider), 1234.26);
+      expect(c.read(monthlyIncomeProvider), 1234.56);
+      expect(c.read(monthlyExpensesProvider), 0.30);
+
+      // Edit an expense 0.20 → 10.20: balance −10.00.
+      await txs.update(b.copyWith(amount: 10.20), b);
+      expect(wallet(), 1224.26);
+
+      // Move it to the savings account: wallet +10.20, savings −10.20.
+      final moved = b.copyWith(amount: 10.20, accountId: 'savings_default');
+      await txs.update(moved, b.copyWith(amount: 10.20));
+      expect(wallet(), 1234.46);
+      expect(c.read(accountsProvider)
+          .firstWhere((x) => x.id == 'savings_default').balance, -10.20);
+
+      await txs.delete(moved);
+      await txs.delete(a);
+      expect(wallet(), 1234.56);
+      expect(c.read(totalBalanceProvider), 1234.56);
+
+      // Persisted, not just in memory.
+      final row = await isar.isarAccounts.getByAccountId('wallet_default');
+      expect(row!.balanceCents, 123456);
+    });
+
+    test('transfers move money between accounts and are not income/expense',
+        () async {
+      await c.read(accountsProvider.notifier)
+          .transfer('wallet_default', 'savings_default', 25.50);
+      final acc = c.read(accountsProvider);
+      expect(acc.firstWhere((x) => x.id == 'wallet_default').balance, -25.50);
+      expect(acc.firstWhere((x) => x.id == 'savings_default').balance, 25.50);
+      expect(c.read(totalBalanceProvider), 0);
+      expect(c.read(monthlyIncomeProvider), 0);
+      expect(c.read(monthlyExpensesProvider), 0);
+    });
+
+    test('user-typed sub-cent amounts are rounded once, half-even', () async {
+      await c.read(transactionsProvider.notifier)
+          .add(tx(10.125, DateTime.now(), acc: 'wallet_default'));
+      expect(c.read(transactionsProvider).single.amount, 10.12);
+      expect(c.read(accountsProvider)
+          .firstWhere((x) => x.id == 'wallet_default').balance, -10.12);
+    });
+
+    test('budget spent comes from this month\'s category expenses', () async {
+      final now = DateTime.now();
+      await c.read(budgetProvider.notifier).add(BudgetItem(
+          id: 'b1',
+          name: 'Comida',
+          icon: Icons.restaurant,
+          color: Colors.orange,
+          category: 'wc1',
+          limit: 200));
+      await c.read(transactionsProvider.notifier)
+          .add(tx(150.10, now, cat: 'wc1'));
+      await c.read(transactionsProvider.notifier)
+          .add(tx(10.05, now, cat: 'wc2'));
+      final b = c.read(budgetWithSpentProvider).single;
+      expect(b.spent, 150.10);
+      expect(b.remaining, 49.90);
+      expect(b.isWarning, isFalse); // 0.7505 < 0.80
+      expect(c.read(totalBudgetSpentProvider), 150.10);
     });
   });
 }

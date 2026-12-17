@@ -1,3 +1,4 @@
+import 'package:vexa_finance/shared/design_system/vx_glass.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../../core/theme/app_typography.dart';
@@ -39,81 +40,79 @@ class StreakWidget extends ConsumerWidget {
       padding: const EdgeInsets.all(2.5),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppSpacing.cardRadius + 2.5),
-        color: Colors.white.withValues(alpha: 0.025),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.05),
-          width: 0.5,
-        ),
+        color: context.colors.ink(0.025),
+        border: Border.all(color: context.colors.ink(0.05), width: 0.5),
       ),
-      child: Container(
+      child: VxGlass(
+        radius: AppSpacing.cardRadius,
+        shadow: false,
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.lg,
           vertical: AppSpacing.md,
         ),
-        decoration: BoxDecoration(
-          color: context.colors.card,
-          borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-        ),
-        child: Builder(builder: (ctx) {
-          final c = ctx.colors;
-          return Row(
-          children: [
-            _FlameIcon(active: streak.isActiveToday),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'RACHA ACTIVA',
-                    style: AppTypography.eyebrow.copyWith(
-                      color: c.textTertiary,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Row(
+        child: Builder(
+          builder: (ctx) {
+            final c = ctx.colors;
+            return Row(
+              children: [
+                _FlameIcon(active: streak.isActiveToday),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        '${streak.currentStreak}',
-                        style: AppTypography.headingM.copyWith(
-                          color: const Color(0xFFFF6B35),
-                          fontWeight: FontWeight.w800,
+                        'RACHA ACTIVA',
+                        style: AppTypography.eyebrow.copyWith(
+                          color: c.textTertiary,
                         ),
                       ),
-                      const SizedBox(width: 4),
-                      Text(
-                        streak.currentStreak == 1 ? 'día' : 'días seguidos',
-                        style: AppTypography.bodyS.copyWith(
-                          color: c.textSecondary,
-                        ),
+                      const SizedBox(height: 3),
+                      Row(
+                        children: [
+                          Text(
+                            '${streak.currentStreak}',
+                            style: AppTypography.headingM.copyWith(
+                              color: const Color(0xFFFF6B35),
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            streak.currentStreak == 1 ? 'día' : 'días seguidos',
+                            style: AppTypography.bodyS.copyWith(
+                              color: c.textSecondary,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                ],
-              ),
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Récord',
-                  style: AppTypography.labelS.copyWith(
-                    color: c.textTertiary,
-                  ),
                 ),
-                Text(
-                  '${streak.longestStreak} días',
-                  style: AppTypography.labelM.copyWith(
-                    color: c.textSecondary,
-                    fontWeight: FontWeight.w600,
-                  ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Récord',
+                      style: AppTypography.labelS.copyWith(
+                        color: c.textTertiary,
+                      ),
+                    ),
+                    Text(
+                      '${streak.longestStreak} días',
+                      style: AppTypography.labelM.copyWith(
+                        color: c.textSecondary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
                 ),
               ],
-            ),
-          ],
-        );}),
+            );
+          },
+        ),
       ),
     );
   }
@@ -162,7 +161,7 @@ class _FlameIconState extends State<_FlameIcon>
         height: 44,
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppRadii.md),
           boxShadow: widget.active
               ? [
                   BoxShadow(

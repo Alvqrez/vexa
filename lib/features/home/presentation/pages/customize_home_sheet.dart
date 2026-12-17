@@ -7,6 +7,7 @@ import '../../../../core/theme/vexa_colors_ext.dart';
 import '../../../../core/constants/app_spacing.dart';
 import '../../domain/models/home_config.dart';
 import '../providers/home_config_provider.dart';
+import '../../../../shared/design_system/vx_components.dart';
 
 /// Bottom sheet for drag-and-drop reordering and show/hide toggling of home
 /// screen sections.  Uses [ReorderableListView] for first-class drag support.
@@ -46,7 +47,11 @@ class CustomizeHomeSheet extends ConsumerWidget {
           // ── Header ────────────────────────────────────────────────────
           Padding(
             padding: const EdgeInsets.fromLTRB(
-                AppSpacing.screenPadding, 16, AppSpacing.screenPadding, 0),
+              AppSpacing.screenPadding,
+              16,
+              AppSpacing.screenPadding,
+              0,
+            ),
             child: Row(
               children: [
                 Expanded(
@@ -63,8 +68,9 @@ class CustomizeHomeSheet extends ConsumerWidget {
                       const SizedBox(height: 3),
                       Text(
                         'Arrastra para reordenar · Toca el ojo para mostrar/ocultar',
-                        style: AppTypography.labelS
-                            .copyWith(color: c.textTertiary),
+                        style: AppTypography.labelS.copyWith(
+                          color: c.textTertiary,
+                        ),
                       ),
                     ],
                   ),
@@ -157,12 +163,16 @@ class _SectionRow extends StatelessWidget {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md, vertical: 12),
+          horizontal: AppSpacing.md,
+          vertical: 12,
+        ),
         decoration: BoxDecoration(
           color: entry.visible ? c.card : c.glass,
           borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
           border: Border.all(
-            color: entry.visible ? c.glassBorder : c.glassBorder.withValues(alpha: 0.5),
+            color: entry.visible
+                ? c.glassBorder
+                : c.glassBorder.withValues(alpha: 0.5),
             width: 0.5,
           ),
         ),
@@ -190,20 +200,10 @@ class _SectionRow extends StatelessWidget {
             const SizedBox(width: AppSpacing.md),
 
             // Section icon
-            Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                color: entry.visible
-                    ? AppColors.petroleum.withValues(alpha: 0.10)
-                    : c.glass,
-                borderRadius: BorderRadius.circular(9),
-              ),
-              child: Icon(
-                section.icon,
-                size: 15,
-                color: entry.visible ? AppColors.petroleum : c.textTertiary,
-              ),
+            VxGlyph(
+              section.icon,
+              color: entry.visible ? AppColors.petroleum : c.textTertiary,
+              size: 32,
             ),
 
             const SizedBox(width: AppSpacing.md),

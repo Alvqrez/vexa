@@ -20,17 +20,17 @@ IsarWalletCategory _catToIsar(WalletCategory c) => IsarWalletCategory()
   ..isDefault = c.isDefault;
 
 WalletCategory _isarToCat(IsarWalletCategory ic) => WalletCategory(
-      id: ic.categoryId,
-      name: ic.name,
-      color: Color(ic.colorValue),
-      icon: IconData(ic.iconCodePoint, fontFamily: 'MaterialIcons'),
-      type: WalletCategoryType.values.firstWhere(
-        (t) => t.name == ic.typeStr,
-        orElse: () => WalletCategoryType.expense,
-      ),
-      sortOrder: ic.sortOrder,
-      isDefault: ic.isDefault,
-    );
+  id: ic.categoryId,
+  name: ic.name,
+  color: Color(ic.colorValue),
+  icon: IconData(ic.iconCodePoint, fontFamily: 'MaterialIcons'),
+  type: WalletCategoryType.values.firstWhere(
+    (t) => t.name == ic.typeStr,
+    orElse: () => WalletCategoryType.expense,
+  ),
+  sortOrder: ic.sortOrder,
+  isDefault: ic.isDefault,
+);
 
 final _defaultCategories = [
   const WalletCategory(
@@ -87,7 +87,7 @@ final _defaultCategories = [
     sortOrder: 5,
     isDefault: true,
   ),
-  const WalletCategory(
+  WalletCategory(
     id: 'wc7',
     name: 'Salario',
     color: AppColors.emerald,
@@ -122,8 +122,10 @@ class WalletCategoriesNotifier extends StateNotifier<List<WalletCategory>> {
     try {
       final records = await _isar.isarWalletCategorys.where().findAll();
       if (records.isEmpty) {
-        await _isar.writeTxn(() => _isar.isarWalletCategorys
-            .putAll(state.map(_catToIsar).toList()));
+        await _isar.writeTxn(
+          () =>
+              _isar.isarWalletCategorys.putAll(state.map(_catToIsar).toList()),
+        );
       } else {
         state = records.map(_isarToCat).toList();
       }
@@ -137,13 +139,16 @@ class WalletCategoriesNotifier extends StateNotifier<List<WalletCategory>> {
   Future<void> add(WalletCategory category) async {
     _isLoaded = true;
     state = [...state, category];
-    await _isar.writeTxn(() => _isar.isarWalletCategorys.put(_catToIsar(category)));
+    await _isar.writeTxn(
+      () => _isar.isarWalletCategorys.put(_catToIsar(category)),
+    );
   }
 
   Future<void> update(WalletCategory updated) async {
     _isLoaded = true;
     state = [
-      for (final c in state) if (c.id == updated.id) updated else c,
+      for (final c in state)
+        if (c.id == updated.id) updated else c,
     ];
     await _isar.writeTxn(
       () => _isar.isarWalletCategorys.putByCategoryId(_catToIsar(updated)),
@@ -153,17 +158,21 @@ class WalletCategoriesNotifier extends StateNotifier<List<WalletCategory>> {
   Future<void> delete(String id) async {
     _isLoaded = true;
     state = state.where((c) => c.id != id).toList();
-    await _isar.writeTxn(() => _isar.isarWalletCategorys.deleteByCategoryId(id));
+    await _isar.writeTxn(
+      () => _isar.isarWalletCategorys.deleteByCategoryId(id),
+    );
     // Cascade: subcategorías huérfanas y referencias de presupuesto se limpian.
     await _ref.read(subcategoriesProvider.notifier).deleteByCategory(id);
     await _ref.read(budgetProvider.notifier).clearCategory(id);
   }
 
-  Future<void> reorder(int oldIndex, int newIndex, WalletCategoryType type) async {
+  Future<void> reorder(
+    int oldIndex,
+    int newIndex,
+    WalletCategoryType type,
+  ) async {
     _isLoaded = true;
-    final filtered = state
-        .where((c) => c.type == type)
-        .toList()
+    final filtered = state.where((c) => c.type == type).toList()
       ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
 
     final item = filtered.removeAt(oldIndex);
@@ -173,21 +182,19 @@ class WalletCategoriesNotifier extends StateNotifier<List<WalletCategory>> {
       return e.value.copyWith(sortOrder: e.key);
     }).toList();
 
-    state = [
-      ...state.where((c) => c.type != type),
-      ...reordered,
-    ];
+    state = [...state.where((c) => c.type != type), ...reordered];
     await _isar.writeTxn(
-      () => _isar.isarWalletCategorys
-          .putAllByCategoryId(reordered.map(_catToIsar).toList()),
+      () => _isar.isarWalletCategorys.putAllByCategoryId(
+        reordered.map(_catToIsar).toList(),
+      ),
     );
   }
 }
 
 final walletCategoriesProvider =
     StateNotifierProvider<WalletCategoriesNotifier, List<WalletCategory>>(
-  (ref) => WalletCategoriesNotifier(ref, ref.watch(isarProvider)),
-);
+      (ref) => WalletCategoriesNotifier(ref, ref.watch(isarProvider)),
+    );
 
 final expenseCategoriesProvider = Provider<List<WalletCategory>>((ref) {
   return ref

@@ -107,26 +107,28 @@ class UserProfile {
     String? birthdate,
     String? photoPath,
     bool clearPhoto = false,
-  }) =>
-      UserProfile(
-        name: name ?? this.name,
-        email: email ?? this.email,
-        phone: phone ?? this.phone,
-        birthdate: birthdate ?? this.birthdate,
-        photoPath: clearPhoto ? null : (photoPath ?? this.photoPath),
-      );
+  }) => UserProfile(
+    name: name ?? this.name,
+    email: email ?? this.email,
+    phone: phone ?? this.phone,
+    birthdate: birthdate ?? this.birthdate,
+    photoPath: clearPhoto ? null : (photoPath ?? this.photoPath),
+  );
 }
 
 class UserProfileNotifier extends StateNotifier<UserProfile> {
   UserProfileNotifier() : super(const UserProfile()) {
-    _load().catchError((e) => debugPrint('UserProfileNotifier._load failed: $e'));
+    _load().catchError(
+      (e) => debugPrint('UserProfileNotifier._load failed: $e'),
+    );
   }
 
   Future<void> _load() async {
     final name = await LocalPrefsService.getString('profile_name') ?? '';
     final email = await LocalPrefsService.getString('profile_email') ?? '';
     final phone = await LocalPrefsService.getString('profile_phone') ?? '';
-    final birthdate = await LocalPrefsService.getString('profile_birthdate') ?? '';
+    final birthdate =
+        await LocalPrefsService.getString('profile_birthdate') ?? '';
     String? photoPath = await LocalPrefsService.getString('profile_photo_path');
 
     // Validate stored path; fall back to the standard filename if the path is
@@ -147,7 +149,12 @@ class UserProfileNotifier extends StateNotifier<UserProfile> {
     }
 
     state = UserProfile(
-        name: name, email: email, phone: phone, birthdate: birthdate, photoPath: photoPath);
+      name: name,
+      email: email,
+      phone: phone,
+      birthdate: birthdate,
+      photoPath: photoPath,
+    );
   }
 
   Future<void> clearProfile() async {
@@ -186,19 +193,32 @@ class UserProfileNotifier extends StateNotifier<UserProfile> {
     String? photoPath,
   }) async {
     state = state.copyWith(
-        name: name, email: email, phone: phone, birthdate: birthdate, photoPath: photoPath);
+      name: name,
+      email: email,
+      phone: phone,
+      birthdate: birthdate,
+      photoPath: photoPath,
+    );
     if (name != null) await LocalPrefsService.setString('profile_name', name);
-    if (email != null) await LocalPrefsService.setString('profile_email', email);
-    if (phone != null) await LocalPrefsService.setString('profile_phone', phone);
-    if (birthdate != null) await LocalPrefsService.setString('profile_birthdate', birthdate);
-    if (photoPath != null) await LocalPrefsService.setString('profile_photo_path', photoPath);
+    if (email != null) {
+      await LocalPrefsService.setString('profile_email', email);
+    }
+    if (phone != null) {
+      await LocalPrefsService.setString('profile_phone', phone);
+    }
+    if (birthdate != null) {
+      await LocalPrefsService.setString('profile_birthdate', birthdate);
+    }
+    if (photoPath != null) {
+      await LocalPrefsService.setString('profile_photo_path', photoPath);
+    }
   }
 }
 
 final userProfileProvider =
     StateNotifierProvider<UserProfileNotifier, UserProfile>(
-  (ref) => UserProfileNotifier(),
-);
+      (ref) => UserProfileNotifier(),
+    );
 
 // ── Notification preferences ──────────────────────────────────────────────────
 
@@ -217,20 +237,29 @@ class NotifPrefs {
 
 class NotifPrefsNotifier extends StateNotifier<NotifPrefs> {
   NotifPrefsNotifier() : super(const NotifPrefs()) {
-    _load().catchError((e) => debugPrint('NotifPrefsNotifier._load failed: $e'));
+    _load().catchError(
+      (e) => debugPrint('NotifPrefsNotifier._load failed: $e'),
+    );
   }
 
   Future<void> _load() async {
     try {
-      final dailyTip =
-          await LocalPrefsService.getBool('notif_daily_tip', defaultValue: true);
-      final logReminder = await LocalPrefsService.getBool('notif_log_reminder',
-          defaultValue: true);
-      final budgetAlerts = await LocalPrefsService.getBool('notif_budget_alerts',
-          defaultValue: true);
+      final dailyTip = await LocalPrefsService.getBool(
+        'notif_daily_tip',
+        defaultValue: true,
+      );
+      final logReminder = await LocalPrefsService.getBool(
+        'notif_log_reminder',
+        defaultValue: true,
+      );
+      final budgetAlerts = await LocalPrefsService.getBool(
+        'notif_budget_alerts',
+        defaultValue: true,
+      );
       final subscriptionAlerts = await LocalPrefsService.getBool(
-          'notif_subscription_alerts',
-          defaultValue: true);
+        'notif_subscription_alerts',
+        defaultValue: true,
+      );
       state = NotifPrefs(
         dailyTip: dailyTip,
         logReminder: logReminder,
@@ -247,5 +276,5 @@ class NotifPrefsNotifier extends StateNotifier<NotifPrefs> {
 
 final notifPrefsProvider =
     StateNotifierProvider<NotifPrefsNotifier, NotifPrefs>(
-  (ref) => NotifPrefsNotifier(),
-);
+      (ref) => NotifPrefsNotifier(),
+    );

@@ -11,6 +11,7 @@ import '../providers/home_provider.dart';
 import '../../../budget/presentation/pages/budget_page.dart';
 import '../../../budget/presentation/providers/budget_provider.dart';
 import '../../../../core/providers/settings_provider.dart';
+import '../../../../shared/design_system/vx_components.dart';
 
 class SpendingCard extends ConsumerStatefulWidget {
   const SpendingCard({super.key});
@@ -60,188 +61,202 @@ class _SpendingCardState extends ConsumerState<SpendingCard>
     return GestureDetector(
       onTap: () {
         Haptics.lightImpact();
-        Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const BudgetPage()),
-        );
+        Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (_) => const BudgetPage()));
       },
       child: Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppSpacing.cardRadiusL + 3),
-        color: Colors.white.withValues(alpha: 0.03),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.05),
-          width: 0.5,
-        ),
-      ),
-      child: Container(
-        padding: const EdgeInsets.all(AppSpacing.xl),
+        padding: const EdgeInsets.all(3),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppSpacing.cardRadiusL),
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            stops: [0.0, 0.5, 1.0],
-            colors: [Color(0xFF1C1C32), Color(0xFF141428), Color(0xFF0F0F1E)],
-          ),
-          // Inner top highlight — glass-plate illusion,
-          boxShadow: [
-            // Emerald ambient glow
-            BoxShadow(
-              color: AppColors.emerald.withValues(alpha: 0.07),
-              blurRadius: 60,
-              spreadRadius: -8,
-              offset: const Offset(0, 24),
-            ),
-            // Mid ambient
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.22),
-              blurRadius: 32,
-              offset: const Offset(0, 12),
-            ),
-            // Contact shadow
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.10),
-              blurRadius: 6,
-              offset: const Offset(0, 3),
-            ),
-          ],
+          borderRadius: BorderRadius.circular(AppSpacing.cardRadiusL + 3),
+          color: context.colors.ink(0.03),
+          border: Border.all(color: context.colors.ink(0.05), width: 0.5),
         ),
-        child: Row(
-          children: [
-            // Arc chart
-            AnimatedBuilder(
-              animation: _arcAnimation,
-              builder: (context, _) {
-                return SizedBox(
-                  width: 112,
-                  height: 112,
-                  child: CustomPaint(
-                    painter: _ArcPainter(
-                      progress: ratio * _arcAnimation.value,
-                      trackColor: c.card,
-                    ),
-                    child: Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            '${(ratio * 100).toStringAsFixed(0)}%',
-                            style: AppTypography.headingS.copyWith(
-                              color: c.textPrimary,
-                              fontSize: 19,
-                            ),
-                          ),
-                          Text(
-                            'usado',
-                            style: AppTypography.eyebrow.copyWith(
-                              color: c.textTertiary,
-                              letterSpacing: 1.2,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              },
+        child: Container(
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppSpacing.cardRadiusL),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              stops: [0.0, 0.5, 1.0],
+              colors: [Color(0xFF1C1C32), Color(0xFF141428), Color(0xFF0F0F1E)],
             ),
-            const SizedBox(width: AppSpacing.xl),
-            // Details
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Eyebrow tag
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: AppColors.emeraldSurface,
-                      borderRadius:
-                          BorderRadius.circular(AppSpacing.pillRadius),
-                    ),
-                    child: Text(
-                      'ESTE MES',
-                      style: AppTypography.eyebrow.copyWith(
-                        color: AppColors.emeraldDim,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  if (limit > 0) ...[
-                    RichText(
-                      text: TextSpan(
-                        children: [
-                          TextSpan(
-                            text: maskMoney(
-                                hide, '$currency${expenses.toStringAsFixed(0)}'),
-                            style: AppTypography.headingL.copyWith(
-                              color: c.textPrimary,
-                            ),
-                          ),
-                          TextSpan(
-                            text:
-                                ' / ${maskMoney(hide, '$currency${limit.toStringAsFixed(0)}')}',
-                            style: AppTypography.bodyM.copyWith(
-                              color: c.textTertiary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    _StatRow(
-                      label: 'Ingresos',
-                      value: maskMoney(hide, '$currency${income.toStringAsFixed(0)}'),
-                      color: AppColors.positive,
-                      icon: Icons.south_rounded,
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    _StatRow(
-                      label: 'Gastos',
-                      value: maskMoney(hide, '$currency${expenses.toStringAsFixed(0)}'),
-                      color: AppColors.negative,
-                      icon: Icons.north_rounded,
-                    ),
-                  ] else ...[
-                    Text(
-                      'Sin presupuesto',
-                      style: AppTypography.headingS.copyWith(
-                        color: c.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      'Toca para configurar\nlímites de gasto.',
-                      style: AppTypography.labelM.copyWith(
-                        color: c.textTertiary,
-                        height: 1.5,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    _StatRow(
-                      label: 'Ingresos',
-                      value: maskMoney(hide, '$currency${income.toStringAsFixed(0)}'),
-                      color: AppColors.positive,
-                      icon: Icons.south_rounded,
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    _StatRow(
-                      label: 'Gastos',
-                      value: maskMoney(hide, '$currency${expenses.toStringAsFixed(0)}'),
-                      color: AppColors.negative,
-                      icon: Icons.north_rounded,
-                    ),
-                  ],
-                ],
+            // Inner top highlight — glass-plate illusion,
+            boxShadow: [
+              // Emerald ambient glow
+              BoxShadow(
+                color: AppColors.emerald.withValues(alpha: 0.07),
+                blurRadius: 60,
+                spreadRadius: -8,
+                offset: const Offset(0, 24),
               ),
-            ),
-          ],
+              // Mid ambient
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.22),
+                blurRadius: 32,
+                offset: const Offset(0, 12),
+              ),
+              // Contact shadow
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.10),
+                blurRadius: 6,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              // Arc chart
+              AnimatedBuilder(
+                animation: _arcAnimation,
+                builder: (context, _) {
+                  return SizedBox(
+                    width: 112,
+                    height: 112,
+                    child: CustomPaint(
+                      painter: _ArcPainter(
+                        progress: ratio * _arcAnimation.value,
+                        trackColor: c.card,
+                      ),
+                      child: Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '${(ratio * 100).toStringAsFixed(0)}%',
+                              style: AppTypography.headingS.copyWith(
+                                color: c.textPrimary,
+                                fontSize: 19,
+                              ),
+                            ),
+                            Text(
+                              'usado',
+                              style: AppTypography.eyebrow.copyWith(
+                                color: c.textTertiary,
+                                letterSpacing: 1.2,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(width: AppSpacing.xl),
+              // Details
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Eyebrow tag
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.emeraldSurface,
+                        borderRadius: BorderRadius.circular(
+                          AppSpacing.pillRadius,
+                        ),
+                      ),
+                      child: Text(
+                        'ESTE MES',
+                        style: AppTypography.eyebrow.copyWith(
+                          color: AppColors.emeraldDim,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    if (limit > 0) ...[
+                      RichText(
+                        text: TextSpan(
+                          children: [
+                            TextSpan(
+                              text: maskMoney(
+                                hide,
+                                '$currency${expenses.toStringAsFixed(0)}',
+                              ),
+                              style: AppTypography.headingL.copyWith(
+                                color: c.textPrimary,
+                              ),
+                            ),
+                            TextSpan(
+                              text:
+                                  ' / ${maskMoney(hide, '$currency${limit.toStringAsFixed(0)}')}',
+                              style: AppTypography.bodyM.copyWith(
+                                color: c.textTertiary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                      _StatRow(
+                        label: 'Ingresos',
+                        value: maskMoney(
+                          hide,
+                          '$currency${income.toStringAsFixed(0)}',
+                        ),
+                        color: AppColors.positive,
+                        icon: Icons.south_rounded,
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      _StatRow(
+                        label: 'Gastos',
+                        value: maskMoney(
+                          hide,
+                          '$currency${expenses.toStringAsFixed(0)}',
+                        ),
+                        color: AppColors.negative,
+                        icon: Icons.north_rounded,
+                      ),
+                    ] else ...[
+                      Text(
+                        'Sin presupuesto',
+                        style: AppTypography.headingS.copyWith(
+                          color: c.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        'Toca para configurar\nlímites de gasto.',
+                        style: AppTypography.labelM.copyWith(
+                          color: c.textTertiary,
+                          height: 1.5,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                      _StatRow(
+                        label: 'Ingresos',
+                        value: maskMoney(
+                          hide,
+                          '$currency${income.toStringAsFixed(0)}',
+                        ),
+                        color: AppColors.positive,
+                        icon: Icons.south_rounded,
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      _StatRow(
+                        label: 'Gastos',
+                        value: maskMoney(
+                          hide,
+                          '$currency${expenses.toStringAsFixed(0)}',
+                        ),
+                        color: AppColors.negative,
+                        icon: Icons.north_rounded,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
   }
 }
 
@@ -263,30 +278,15 @@ class _StatRow extends StatelessWidget {
     final c = context.colors;
     return Row(
       children: [
-        Container(
-          width: 22,
-          height: 22,
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: Icon(icon, size: 11, color: color),
-        ),
+        VxGlyph(icon, color: color, size: 22),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
             label,
-            style: AppTypography.labelM.copyWith(
-              color: c.textSecondary,
-            ),
+            style: AppTypography.labelM.copyWith(color: c.textSecondary),
           ),
         ),
-        Text(
-          value,
-          style: AppTypography.labelL.copyWith(
-            color: color,
-          ),
-        ),
+        Text(value, style: AppTypography.labelL.copyWith(color: color)),
       ],
     );
   }
@@ -344,10 +344,7 @@ class _ArcPainter extends CustomPainter {
         ..shader = SweepGradient(
           startAngle: startAngle,
           endAngle: startAngle + sweepAngle * progress,
-          colors: [
-            AppColors.emerald.withValues(alpha: 0.6),
-            AppColors.emerald,
-          ],
+          colors: [AppColors.emerald.withValues(alpha: 0.6), AppColors.emerald],
         ).createShader(Rect.fromCircle(center: center, radius: radius))
         ..strokeWidth = strokeWidth
         ..style = PaintingStyle.stroke

@@ -1,3 +1,4 @@
+import 'package:vexa_finance/shared/design_system/vx_components.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:vexa_finance/core/utils/haptics.dart';
@@ -10,6 +11,8 @@ import '../../../../core/providers/settings_provider.dart';
 import '../../../home/presentation/providers/home_provider.dart';
 import '../../../wallet/presentation/providers/wallet_provider.dart';
 import '../../../wallet/domain/models/wallet_category.dart';
+import '../../../../core/money/cash_money.dart';
+import '../../domain/time_machine.dart';
 
 /// Vexa Time Machine: muestra el costo de oportunidad de un gasto.
 /// No es una herramienta de inversión — es una reflexión financiera.
@@ -28,7 +31,7 @@ class _TimeMachinePageState extends ConsumerState<TimeMachinePage>
 
   late AnimationController _anim;
 
-  static const _accent = Color(0xFF7C5CFC);
+  static Color get _accent => AppColors.accent;
 
   @override
   void initState() {
@@ -47,346 +50,230 @@ class _TimeMachinePageState extends ConsumerState<TimeMachinePage>
     super.dispose();
   }
 
-  double get _amount =>
-      double.tryParse(_amountCtrl.text.replaceAll(',', '.')) ?? 0;
-
-  double _futureValue(int years) =>
-      _amount * math.pow(1 + _annualRate, years).toDouble();
+  double get _amount {
+    final v = double.tryParse(_amountCtrl.text.replaceAll(',', '.')) ?? 0;
+    return v.isFinite && v > 0 ? roundCash(v) : 0;
+  }
 
   void _replay() => _anim.forward(from: 0);
 
-  String _fmt(double v, String sym) {
-    final String s = v >= 1000000
-        ? '$sym${(v / 1000000).toStringAsFixed(2)}M'
-        : v >= 10000
-            ? '$sym${(v / 1000).toStringAsFixed(1)}k'
-            : '$sym${v.toStringAsFixed(0)}';
-    return pmask(s);
+  void _select(int years) {
+    Haptics.selectionClick();
+    setState(() => _selectedYears = years);
+    _replay();
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final currency = ref.watch(currencySymbolProvider);
+    final sym = ref.watch(currencySymbolProvider);
+    final hide = ref.watch(hideAmountsProvider);
     final transactions = ref.watch(transactionsProvider);
     final cats = ref.watch(walletCategoriesProvider);
+    String money(double v, {bool compact = false}) => maskMoney(
+      hide,
+      formatAmount(v, symbol: sym, decimals: 0, compact: compact),
+    );
 
-    // Mayores gastos de los últimos 90 días como puntos de partida
+    // Mayores gastos de los últimos 90 días como puntos de partida.
     final ninetyAgo = DateTime.now().subtract(const Duration(days: 90));
-    final topExpenses = transactions
-        .where((t) => !t.isIncome && t.date.isAfter(ninetyAgo))
-        .toList()
-      ..sort((a, b) => b.amount.compareTo(a.amount));
-    final suggestions = topExpenses.take(3).toList();
+    final suggestions =
+        (transactions
+                .where((t) => !t.isIncome && t.date.isAfter(ninetyAgo))
+                .toList()
+              ..sort((a, b) => b.amount.compareTo(a.amount)))
+            .take(3)
+            .toList();
 
-    final future = _futureValue(_selectedYears);
-    final growth = _amount > 0 ? (future / _amount - 1) * 100 : 0.0;
+    final amount = _amount;
+    final future = compoundValue(amount, _annualRate, _selectedYears);
+    final growth = growthPercent(amount, future);
 
     return Scaffold(
       backgroundColor: c.background,
       body: Stack(
         children: [
-          Positioned(
-            top: -110,
-            right: -70,
-            child: Container(
-              width: 320,
-              height: 320,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(colors: [
-                  _accent.withValues(alpha: 0.16),
-                  Colors.transparent,
-                ]),
-              ),
-            ),
-          ),
+          const VxPageBackground(),
           SafeArea(
-            child: CustomScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              slivers: [
-                SliverPadding(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.screenPadding),
-                  sliver: SliverList(
-                    delegate: SliverChildListDelegate([
-                      const SizedBox(height: AppSpacing.lg),
-
-                      // ── Top bar ───────────────────────────────────
-                      Row(
-                        children: [
-                          GestureDetector(
-                            onTap: () {
-                              Haptics.lightImpact();
-                              Navigator.of(context).pop();
-                            },
-                            child: Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                color: c.glass,
-                                borderRadius: BorderRadius.circular(11),
-                                border: Border.all(
-                                    color: c.glassBorder, width: 0.5),
-                              ),
-                              child: Icon(Icons.arrow_back_rounded,
-                                  size: 18, color: c.textSecondary),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.xl),
-
-                      // ── Título ────────────────────────────────────
-                      Row(
-                        children: [
-                          Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(colors: [
-                                _accent,
-                                Color(0xFF5A3FD4),
-                              ]),
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: const Icon(Icons.history_toggle_off_rounded,
-                                size: 22, color: Colors.white),
-                          ),
-                          const SizedBox(width: AppSpacing.md),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('Vexa Time Machine',
-                                    style: AppTypography.headingM
-                                        .copyWith(color: c.textPrimary)),
-                                Text('¿Cuánto vale realmente un gasto?',
-                                    style: AppTypography.labelM
-                                        .copyWith(color: c.textTertiary)),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.xxl),
-
-                      // ── Monto ─────────────────────────────────────
-                      Container(
-                        padding: const EdgeInsets.all(AppSpacing.lg),
-                        decoration: BoxDecoration(
-                          color: c.card,
-                          borderRadius:
-                              BorderRadius.circular(AppSpacing.cardRadius),
-                          border:
-                              Border.all(color: c.glassBorder, width: 0.5),
-                        ),
+            child: Column(
+              children: [
+                const VxPageHeader(title: 'Time Machine'),
+                Expanded(
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.screenPadding,
+                      AppSpacing.sm,
+                      AppSpacing.screenPadding,
+                      AppSpacing.huge,
+                    ),
+                    children: [
+                      // ── Monto ───────────────────────────────────────
+                      VxGlass(
+                        padding: const EdgeInsets.all(AppSpacing.xl),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Si en lugar de gastar…',
-                                style: AppTypography.labelM
-                                    .copyWith(color: c.textTertiary)),
+                            Text(
+                              'Si en lugar de gastar…',
+                              style: AppTypography.labelM.copyWith(
+                                color: c.textTertiary,
+                              ),
+                            ),
                             const SizedBox(height: AppSpacing.sm),
                             TextField(
+                              key: const Key('tm-amount'),
                               controller: _amountCtrl,
                               keyboardType:
                                   const TextInputType.numberWithOptions(
-                                      decimal: true),
+                                    decimal: true,
+                                  ),
                               onSubmitted: (_) => _replay(),
-                              style: AppTypography.headingM.copyWith(
-                                color: _accent,
-                                fontSize: 30,
-                                fontWeight: FontWeight.w800,
+                              style: AppTypography.hero.copyWith(
+                                color: c.textPrimary,
+                                fontSize: 40,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
                               ),
                               decoration: InputDecoration(
-                                prefixText: currency,
-                                prefixStyle: AppTypography.headingM.copyWith(
-                                  color: _accent.withValues(alpha: 0.6),
-                                  fontSize: 30,
-                                  fontWeight: FontWeight.w800,
+                                prefixText: sym,
+                                prefixStyle: AppTypography.hero.copyWith(
+                                  color: c.textTertiary,
+                                  fontSize: 40,
                                 ),
                                 hintText: '0',
-                                hintStyle: AppTypography.headingM.copyWith(
-                                    color: c.textTertiary, fontSize: 30),
+                                hintStyle: AppTypography.hero.copyWith(
+                                  color: c.textTertiary,
+                                  fontSize: 40,
+                                ),
                                 border: InputBorder.none,
                                 isDense: true,
                                 contentPadding: EdgeInsets.zero,
                               ),
                             ),
                             if (suggestions.isNotEmpty) ...[
-                              const SizedBox(height: AppSpacing.md),
-                              Text('Prueba con tus mayores gastos recientes:',
-                                  style: AppTypography.labelS
-                                      .copyWith(color: c.textTertiary)),
+                              const SizedBox(height: AppSpacing.lg),
+                              Text(
+                                'Prueba con tus mayores gastos recientes',
+                                style: AppTypography.labelS.copyWith(
+                                  color: c.textTertiary,
+                                ),
+                              ),
                               const SizedBox(height: AppSpacing.sm),
                               Wrap(
                                 spacing: AppSpacing.sm,
                                 runSpacing: AppSpacing.sm,
-                                children: suggestions.map((t) {
-                                  final cat =
-                                      resolveCategory(t.category, cats);
-                                  return GestureDetector(
-                                    onTap: () {
-                                      Haptics.selectionClick();
-                                      _amountCtrl.text =
-                                          t.amount.toStringAsFixed(0);
-                                      _replay();
-                                    },
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 11, vertical: 6),
-                                      decoration: BoxDecoration(
-                                        color: cat.surface,
-                                        borderRadius: BorderRadius.circular(
-                                            AppSpacing.pillRadius),
-                                        border: Border.all(
-                                            color: cat.color
-                                                .withValues(alpha: 0.3),
-                                            width: 0.5),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(cat.icon,
-                                              size: 12, color: cat.color),
-                                          const SizedBox(width: 4),
-                                          Text(
-                                            '${t.merchant} · ${_fmt(t.amount, currency)}',
-                                            style: AppTypography.labelS
-                                                .copyWith(
-                                                    color: cat.color,
-                                                    fontWeight:
-                                                        FontWeight.w600),
+                                children: [
+                                  for (final t in suggestions)
+                                    Builder(
+                                      builder: (context) {
+                                        final cat = resolveCategory(
+                                          t.category,
+                                          cats,
+                                        );
+                                        return VxPressable(
+                                          semanticLabel: t.merchant,
+                                          onTap: () {
+                                            Haptics.selectionClick();
+                                            _amountCtrl.text = t.amount
+                                                .toStringAsFixed(2);
+                                            _replay();
+                                          },
+                                          child: VxGlass(
+                                            role: VxGlassRole.control,
+                                            radius: AppRadii.pill,
+                                            shadow: false,
+                                            padding: const EdgeInsets.fromLTRB(
+                                              4,
+                                              4,
+                                              12,
+                                              4,
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                VxGlyph(
+                                                  cat.icon,
+                                                  color: cat.color,
+                                                  size: 24,
+                                                  circle: true,
+                                                ),
+                                                const SizedBox(width: 6),
+                                                Text(
+                                                  '${t.merchant} · ${money(t.amount)}',
+                                                  style: AppTypography.labelM
+                                                      .copyWith(
+                                                        color: c.textPrimary,
+                                                      ),
+                                                ),
+                                              ],
+                                            ),
                                           ),
-                                        ],
-                                      ),
+                                        );
+                                      },
                                     ),
-                                  );
-                                }).toList(),
+                                ],
                               ),
                             ],
                           ],
                         ),
                       ),
-                      const SizedBox(height: AppSpacing.xl),
+                      const SizedBox(height: AppSpacing.lg),
 
-                      // ── Horizonte ─────────────────────────────────
-                      Row(
-                        children: [1, 5, 10].map((y) {
-                          final sel = y == _selectedYears;
-                          return Expanded(
-                            child: GestureDetector(
-                              onTap: () {
-                                Haptics.selectionClick();
-                                setState(() => _selectedYears = y);
-                                _replay();
-                              },
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 180),
-                                margin: EdgeInsets.only(
-                                    right: y != 10 ? AppSpacing.sm : 0),
-                                padding: const EdgeInsets.symmetric(
-                                    vertical: AppSpacing.md),
-                                decoration: BoxDecoration(
-                                  color: sel
-                                      ? _accent.withValues(alpha: 0.16)
-                                      : c.glass,
-                                  borderRadius: BorderRadius.circular(
-                                      AppSpacing.cardRadius),
-                                  border: Border.all(
-                                    color: sel
-                                        ? _accent.withValues(alpha: 0.5)
-                                        : c.glassBorder,
-                                    width: sel ? 1 : 0.5,
-                                  ),
-                                ),
-                                alignment: Alignment.center,
-                                child: Text(
-                                  y == 1 ? '1 año' : '$y años',
-                                  style: AppTypography.labelL.copyWith(
-                                    color:
-                                        sel ? _accent : c.textSecondary,
-                                    fontWeight: sel
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          );
-                        }).toList(),
-                      ),
-                      const SizedBox(height: AppSpacing.xl),
-
-                      // ── Resultado ─────────────────────────────────
+                      // ── Resultado del horizonte elegido ─────────────
                       AnimatedBuilder(
                         animation: _anim,
                         builder: (context, _) {
-                          final t = Curves.easeOutCubic
-                              .transform(_anim.value);
-                          final displayed =
-                              _amount + (future - _amount) * t;
-                          return Container(
-                            width: double.infinity,
-                            padding:
-                                const EdgeInsets.all(AppSpacing.xxl),
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [
-                                  _accent.withValues(alpha: 0.16),
-                                  _accent.withValues(alpha: 0.05),
-                                ],
-                              ),
-                              borderRadius: BorderRadius.circular(
-                                  AppSpacing.cardRadiusL),
-                              border: Border.all(
-                                  color:
-                                      _accent.withValues(alpha: 0.30),
-                                  width: 0.5),
-                            ),
+                          final t = Curves.easeOutCubic.transform(_anim.value);
+                          final shown = amount + (future - amount) * t;
+                          return VxGlass(
+                            strength: 1.3,
+                            padding: const EdgeInsets.all(AppSpacing.xl),
                             child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  'podrían convertirse en',
-                                  style: AppTypography.labelM
-                                      .copyWith(color: c.textSecondary),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        'EN $_selectedYears ${_selectedYears == 1 ? 'AÑO' : 'AÑOS'} PODRÍAN SER',
+                                        style: AppTypography.eyebrow.copyWith(
+                                          color: c.textTertiary,
+                                        ),
+                                      ),
+                                    ),
+                                    const VxProvenanceBadge(
+                                      DataProvenance.estimated,
+                                    ),
+                                  ],
                                 ),
                                 const SizedBox(height: AppSpacing.sm),
                                 FittedBox(
                                   fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
                                   child: Text(
-                                    _fmt(displayed, currency),
-                                    style:
-                                        AppTypography.displayM.copyWith(
-                                      color: _accent,
-                                      fontWeight: FontWeight.w800,
+                                    money(shown),
+                                    style: AppTypography.hero.copyWith(
                                       fontSize: 44,
+                                      color: c.textPrimary,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
                                     ),
                                   ),
                                 ),
-                                const SizedBox(height: AppSpacing.sm),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 12, vertical: 5),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.emeraldSurface,
-                                    borderRadius: BorderRadius.circular(
-                                        AppSpacing.pillRadius),
-                                  ),
-                                  child: Text(
-                                    '+${growth.toStringAsFixed(0)}% en $_selectedYears ${_selectedYears == 1 ? 'año' : 'años'}',
-                                    style: AppTypography.labelM.copyWith(
-                                      color: AppColors.emerald,
-                                      fontWeight: FontWeight.w700,
+                                if (growth != null)
+                                  Text(
+                                    '+$growth % sobre ${money(amount)}',
+                                    style: AppTypography.labelL.copyWith(
+                                      color: AppColors.positive,
+                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
-                                ),
-                                const SizedBox(height: AppSpacing.xl),
+                                const SizedBox(height: AppSpacing.lg),
                                 SizedBox(
-                                  height: 110,
+                                  height: 96,
                                   width: double.infinity,
                                   child: CustomPaint(
                                     painter: _GrowthCurvePainter(
@@ -405,43 +292,77 @@ class _TimeMachinePageState extends ConsumerState<TimeMachinePage>
                       ),
                       const SizedBox(height: AppSpacing.xl),
 
-                      // ── Tasa anual ────────────────────────────────
-                      Container(
-                        padding: const EdgeInsets.all(AppSpacing.lg),
-                        decoration: BoxDecoration(
-                          color: c.card,
-                          borderRadius:
-                              BorderRadius.circular(AppSpacing.cardRadius),
-                          border:
-                              Border.all(color: c.glassBorder, width: 0.5),
+                      // ── Línea de tiempo ─────────────────────────────
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          left: AppSpacing.xs,
+                          bottom: AppSpacing.md,
                         ),
+                        child: Text(
+                          'Línea de tiempo',
+                          style: AppTypography.headingS.copyWith(
+                            color: c.textPrimary,
+                          ),
+                        ),
+                      ),
+                      _TimelineRow(
+                        label: 'Hoy',
+                        value: money(amount),
+                        caption: 'Lo que gastarías',
+                        isFirst: true,
+                        selected: false,
+                        onTap: null,
+                      ),
+                      for (var i = 0; i < kTimeMachineYears.length; i++)
+                        Builder(
+                          builder: (context) {
+                            final y = kTimeMachineYears[i];
+                            final v = compoundValue(amount, _annualRate, y);
+                            final g = growthPercent(amount, v);
+                            return _TimelineRow(
+                              label: y == 1 ? 'En 1 año' : 'En $y años',
+                              value: money(v),
+                              caption: g == null ? null : '+$g %',
+                              isLast: i == kTimeMachineYears.length - 1,
+                              selected: y == _selectedYears,
+                              onTap: () => _select(y),
+                            );
+                          },
+                        ),
+                      const SizedBox(height: AppSpacing.xl),
+
+                      // ── Tasa anual ──────────────────────────────────
+                      VxGlass(
+                        padding: const EdgeInsets.all(AppSpacing.lg),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
-                              mainAxisAlignment:
-                                  MainAxisAlignment.spaceBetween,
                               children: [
-                                Text('Rendimiento anual estimado',
-                                    style: AppTypography.labelM
-                                        .copyWith(color: c.textSecondary)),
+                                Expanded(
+                                  child: Text(
+                                    'Rendimiento anual supuesto',
+                                    style: AppTypography.labelL.copyWith(
+                                      color: c.textSecondary,
+                                    ),
+                                  ),
+                                ),
                                 Text(
-                                  '${(_annualRate * 100).toStringAsFixed(0)}%',
+                                  '${(_annualRate * 100).round()} %',
                                   style: AppTypography.labelL.copyWith(
-                                      color: _accent,
-                                      fontWeight: FontWeight.w700),
+                                    color: c.textPrimary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ],
                             ),
                             SliderTheme(
                               data: SliderThemeData(
                                 activeTrackColor: _accent,
-                                inactiveTrackColor:
-                                    _accent.withValues(alpha: 0.15),
-                                thumbColor: _accent,
-                                overlayColor:
-                                    _accent.withValues(alpha: 0.15),
-                                trackHeight: 3,
+                                inactiveTrackColor: c.ink(0.12),
+                                thumbColor: Colors.white,
+                                overlayColor: _accent.withValues(alpha: 0.15),
+                                trackHeight: 4,
                               ),
                               child: Slider(
                                 value: _annualRate,
@@ -454,52 +375,146 @@ class _TimeMachinePageState extends ConsumerState<TimeMachinePage>
                               ),
                             ),
                             Text(
-                              'Referencia: un fondo indexado histórico ronda el 8–10% anual.',
-                              style: AppTypography.labelS
-                                  .copyWith(color: c.textTertiary),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
-
-                      // ── Nota de reflexión ─────────────────────────
-                      Container(
-                        padding: const EdgeInsets.all(AppSpacing.lg),
-                        decoration: BoxDecoration(
-                          color: AppColors.petroleumSurface,
-                          borderRadius:
-                              BorderRadius.circular(AppSpacing.cardRadius),
-                          border: Border.all(
-                              color: AppColors.petroleum
-                                  .withValues(alpha: 0.22),
-                              width: 0.5),
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Icon(Icons.self_improvement_rounded,
-                                size: 18, color: AppColors.petroleum),
-                            const SizedBox(width: AppSpacing.md),
-                            Expanded(
-                              child: Text(
-                                'Esto no es una recomendación de inversión. '
-                                'Es una forma de ver tus gastos con otros ojos: '
-                                'cada compra también tiene un costo en el futuro.',
-                                style: AppTypography.labelS.copyWith(
-                                    color: AppColors.petroleum,
-                                    height: 1.5),
+                              'Referencia: un fondo indexado histórico ronda el 8–10 % anual. '
+                              'El rendimiento real varía y puede ser negativo.',
+                              style: AppTypography.labelS.copyWith(
+                                color: c.textTertiary,
+                                height: 1.4,
                               ),
                             ),
                           ],
                         ),
                       ),
-
-                      const SizedBox(height: 60),
-                    ]),
+                      const SizedBox(height: AppSpacing.lg),
+                      const VxNote(
+                        'Esto no es una recomendación de inversión. Es una forma de ver '
+                        'tus gastos con otros ojos: cada compra también tiene un costo en el futuro.',
+                        icon: Icons.self_improvement_rounded,
+                      ),
+                    ],
                   ),
                 ),
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One milestone of the vertical timeline: a node on a rail and a glass
+/// row with the value. Tapping a future row shows it in the result card.
+class _TimelineRow extends StatelessWidget {
+  const _TimelineRow({
+    required this.label,
+    required this.value,
+    required this.selected,
+    required this.onTap,
+    this.caption,
+    this.isFirst = false,
+    this.isLast = false,
+  });
+
+  final String label;
+  final String value;
+  final String? caption;
+  final bool selected;
+  final bool isFirst;
+  final bool isLast;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final accent = AppColors.accent;
+    final row = VxGlass(
+      role: selected ? VxGlassRole.card : VxGlassRole.control,
+      tint: selected ? accent : null,
+      shadow: false,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: 12,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: AppTypography.labelL.copyWith(
+                color: selected ? c.textPrimary : c.textSecondary,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              ),
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                value,
+                style: AppTypography.amountM.copyWith(
+                  color: c.textPrimary,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              if (caption != null)
+                Text(
+                  caption!,
+                  style: AppTypography.labelS.copyWith(
+                    color: isFirst ? c.textTertiary : AppColors.positive,
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 28,
+            child: Column(
+              children: [
+                Expanded(
+                  child: Container(
+                    width: 2,
+                    color: isFirst ? Colors.transparent : c.ink(0.14),
+                  ),
+                ),
+                AnimatedContainer(
+                  duration: AppMotion.enabled
+                      ? const Duration(milliseconds: 200)
+                      : Duration.zero,
+                  width: selected ? 14 : 10,
+                  height: selected ? 14 : 10,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: selected
+                        ? accent
+                        : (isFirst ? c.textSecondary : c.ink(0.3)),
+                    border: selected
+                        ? Border.all(color: Colors.white, width: 2)
+                        : null,
+                  ),
+                ),
+                Expanded(
+                  child: Container(
+                    width: 2,
+                    color: isLast ? Colors.transparent : c.ink(0.14),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: onTap == null
+                  ? row
+                  : VxPressable(onTap: onTap, semanticLabel: label, child: row),
             ),
           ),
         ],
@@ -557,10 +572,7 @@ class _GrowthCurvePainter extends CustomPainter {
         ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [
-            color.withValues(alpha: 0.22),
-            color.withValues(alpha: 0.0),
-          ],
+          colors: [color.withValues(alpha: 0.22), color.withValues(alpha: 0.0)],
         ).createShader(Rect.fromLTWH(0, 0, size.width, size.height)),
     );
 
@@ -577,8 +589,7 @@ class _GrowthCurvePainter extends CustomPainter {
     if (progress > 0.05) {
       final yearAt = visible / size.width * years;
       final val = math.pow(1 + rate, yearAt).toDouble();
-      final y =
-          size.height - (val - 1) / (maxVal - 1) * size.height * 0.92;
+      final y = size.height - (val - 1) / (maxVal - 1) * size.height * 0.92;
       canvas.drawCircle(Offset(visible, y), 4, Paint()..color = color);
     }
   }

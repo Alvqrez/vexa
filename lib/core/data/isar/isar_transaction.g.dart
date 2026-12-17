@@ -27,48 +27,53 @@ const IsarTransactionSchema = CollectionSchema(
       name: r'amount',
       type: IsarType.double,
     ),
-    r'categoryStr': PropertySchema(
+    r'amountCents': PropertySchema(
       id: 2,
+      name: r'amountCents',
+      type: IsarType.long,
+    ),
+    r'categoryStr': PropertySchema(
+      id: 3,
       name: r'categoryStr',
       type: IsarType.string,
     ),
     r'date': PropertySchema(
-      id: 3,
+      id: 4,
       name: r'date',
       type: IsarType.dateTime,
     ),
     r'imagePaths': PropertySchema(
-      id: 4,
+      id: 5,
       name: r'imagePaths',
       type: IsarType.stringList,
     ),
     r'merchant': PropertySchema(
-      id: 5,
+      id: 6,
       name: r'merchant',
       type: IsarType.string,
     ),
     r'note': PropertySchema(
-      id: 6,
+      id: 7,
       name: r'note',
       type: IsarType.string,
     ),
     r'subcategoryId': PropertySchema(
-      id: 7,
+      id: 8,
       name: r'subcategoryId',
       type: IsarType.string,
     ),
     r'tags': PropertySchema(
-      id: 8,
+      id: 9,
       name: r'tags',
       type: IsarType.stringList,
     ),
     r'txId': PropertySchema(
-      id: 9,
+      id: 10,
       name: r'txId',
       type: IsarType.string,
     ),
     r'typeStr': PropertySchema(
-      id: 10,
+      id: 11,
       name: r'typeStr',
       type: IsarType.string,
     )
@@ -154,15 +159,16 @@ void _isarTransactionSerialize(
 ) {
   writer.writeString(offsets[0], object.accountId);
   writer.writeDouble(offsets[1], object.amount);
-  writer.writeString(offsets[2], object.categoryStr);
-  writer.writeDateTime(offsets[3], object.date);
-  writer.writeStringList(offsets[4], object.imagePaths);
-  writer.writeString(offsets[5], object.merchant);
-  writer.writeString(offsets[6], object.note);
-  writer.writeString(offsets[7], object.subcategoryId);
-  writer.writeStringList(offsets[8], object.tags);
-  writer.writeString(offsets[9], object.txId);
-  writer.writeString(offsets[10], object.typeStr);
+  writer.writeLong(offsets[2], object.amountCents);
+  writer.writeString(offsets[3], object.categoryStr);
+  writer.writeDateTime(offsets[4], object.date);
+  writer.writeStringList(offsets[5], object.imagePaths);
+  writer.writeString(offsets[6], object.merchant);
+  writer.writeString(offsets[7], object.note);
+  writer.writeString(offsets[8], object.subcategoryId);
+  writer.writeStringList(offsets[9], object.tags);
+  writer.writeString(offsets[10], object.txId);
+  writer.writeString(offsets[11], object.typeStr);
 }
 
 IsarTransaction _isarTransactionDeserialize(
@@ -174,16 +180,17 @@ IsarTransaction _isarTransactionDeserialize(
   final object = IsarTransaction();
   object.accountId = reader.readStringOrNull(offsets[0]);
   object.amount = reader.readDouble(offsets[1]);
-  object.categoryStr = reader.readString(offsets[2]);
-  object.date = reader.readDateTime(offsets[3]);
+  object.amountCents = reader.readLongOrNull(offsets[2]);
+  object.categoryStr = reader.readString(offsets[3]);
+  object.date = reader.readDateTime(offsets[4]);
   object.id = id;
-  object.imagePaths = reader.readStringList(offsets[4]) ?? [];
-  object.merchant = reader.readString(offsets[5]);
-  object.note = reader.readStringOrNull(offsets[6]);
-  object.subcategoryId = reader.readStringOrNull(offsets[7]);
-  object.tags = reader.readStringList(offsets[8]) ?? [];
-  object.txId = reader.readString(offsets[9]);
-  object.typeStr = reader.readString(offsets[10]);
+  object.imagePaths = reader.readStringList(offsets[5]) ?? [];
+  object.merchant = reader.readString(offsets[6]);
+  object.note = reader.readStringOrNull(offsets[7]);
+  object.subcategoryId = reader.readStringOrNull(offsets[8]);
+  object.tags = reader.readStringList(offsets[9]) ?? [];
+  object.txId = reader.readString(offsets[10]);
+  object.typeStr = reader.readString(offsets[11]);
   return object;
 }
 
@@ -199,22 +206,24 @@ P _isarTransactionDeserializeProp<P>(
     case 1:
       return (reader.readDouble(offset)) as P;
     case 2:
-      return (reader.readString(offset)) as P;
+      return (reader.readLongOrNull(offset)) as P;
     case 3:
-      return (reader.readDateTime(offset)) as P;
-    case 4:
-      return (reader.readStringList(offset) ?? []) as P;
-    case 5:
       return (reader.readString(offset)) as P;
+    case 4:
+      return (reader.readDateTime(offset)) as P;
+    case 5:
+      return (reader.readStringList(offset) ?? []) as P;
     case 6:
-      return (reader.readStringOrNull(offset)) as P;
+      return (reader.readString(offset)) as P;
     case 7:
       return (reader.readStringOrNull(offset)) as P;
     case 8:
-      return (reader.readStringList(offset) ?? []) as P;
+      return (reader.readStringOrNull(offset)) as P;
     case 9:
-      return (reader.readString(offset)) as P;
+      return (reader.readStringList(offset) ?? []) as P;
     case 10:
+      return (reader.readString(offset)) as P;
+    case 11:
       return (reader.readString(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -632,6 +641,80 @@ extension IsarTransactionQueryFilter
         upper: upper,
         includeUpper: includeUpper,
         epsilon: epsilon,
+      ));
+    });
+  }
+
+  QueryBuilder<IsarTransaction, IsarTransaction, QAfterFilterCondition>
+      amountCentsIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNull(
+        property: r'amountCents',
+      ));
+    });
+  }
+
+  QueryBuilder<IsarTransaction, IsarTransaction, QAfterFilterCondition>
+      amountCentsIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNotNull(
+        property: r'amountCents',
+      ));
+    });
+  }
+
+  QueryBuilder<IsarTransaction, IsarTransaction, QAfterFilterCondition>
+      amountCentsEqualTo(int? value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'amountCents',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<IsarTransaction, IsarTransaction, QAfterFilterCondition>
+      amountCentsGreaterThan(
+    int? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'amountCents',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<IsarTransaction, IsarTransaction, QAfterFilterCondition>
+      amountCentsLessThan(
+    int? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'amountCents',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<IsarTransaction, IsarTransaction, QAfterFilterCondition>
+      amountCentsBetween(
+    int? lower,
+    int? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'amountCents',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
       ));
     });
   }
@@ -2087,6 +2170,20 @@ extension IsarTransactionQuerySortBy
   }
 
   QueryBuilder<IsarTransaction, IsarTransaction, QAfterSortBy>
+      sortByAmountCents() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'amountCents', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarTransaction, IsarTransaction, QAfterSortBy>
+      sortByAmountCentsDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'amountCents', Sort.desc);
+    });
+  }
+
+  QueryBuilder<IsarTransaction, IsarTransaction, QAfterSortBy>
       sortByCategoryStr() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'categoryStr', Sort.asc);
@@ -2207,6 +2304,20 @@ extension IsarTransactionQuerySortThenBy
       thenByAmountDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'amount', Sort.desc);
+    });
+  }
+
+  QueryBuilder<IsarTransaction, IsarTransaction, QAfterSortBy>
+      thenByAmountCents() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'amountCents', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarTransaction, IsarTransaction, QAfterSortBy>
+      thenByAmountCentsDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'amountCents', Sort.desc);
     });
   }
 
@@ -2333,6 +2444,13 @@ extension IsarTransactionQueryWhereDistinct
   }
 
   QueryBuilder<IsarTransaction, IsarTransaction, QDistinct>
+      distinctByAmountCents() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'amountCents');
+    });
+  }
+
+  QueryBuilder<IsarTransaction, IsarTransaction, QDistinct>
       distinctByCategoryStr({bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'categoryStr', caseSensitive: caseSensitive);
@@ -2412,6 +2530,12 @@ extension IsarTransactionQueryProperty
   QueryBuilder<IsarTransaction, double, QQueryOperations> amountProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'amount');
+    });
+  }
+
+  QueryBuilder<IsarTransaction, int?, QQueryOperations> amountCentsProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'amountCents');
     });
   }
 

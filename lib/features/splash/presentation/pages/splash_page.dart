@@ -7,6 +7,11 @@ import '../../../../core/data/local_prefs_service.dart';
 import '../../../../core/providers/settings_provider.dart';
 import '../../../../core/services/local_auth_service.dart';
 import '../../../../core/utils/haptics.dart';
+import '../../../../shared/design_system/vx_components.dart';
+import '../../../../core/theme/vexa_colors_ext.dart';
+import '../../../../core/theme/app_typography.dart';
+import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_theme.dart';
 
 class SplashPage extends ConsumerStatefulWidget {
   const SplashPage({super.key});
@@ -15,74 +20,96 @@ class SplashPage extends ConsumerStatefulWidget {
   ConsumerState<SplashPage> createState() => _SplashPageState();
 }
 
-class _SplashPageState extends ConsumerState<SplashPage> with TickerProviderStateMixin {
-  late final AnimationController _logoCtrl;
+class _SplashPageState extends ConsumerState<SplashPage>
+    with TickerProviderStateMixin {
+  // 1. The aurora fades in behind the tile the native splash left.
+  // 2. The check draws itself.  3. "Vexa" fades in while the tile rises.
+  late final AnimationController _lightCtrl;
+  late final AnimationController _checkCtrl;
   late final AnimationController _textCtrl;
   late final AnimationController _exitCtrl;
 
-  late final Animation<double> _logoScale;
-  late final Animation<double> _logoOpacity;
+  late final Animation<double> _check;
   late final Animation<double> _textOpacity;
-  late final Animation<Offset> _textSlide;
+  late final Animation<double> _rise;
   late final Animation<double> _exitOpacity;
 
   @override
   void initState() {
     super.initState();
 
-    _logoCtrl = AnimationController(
+    _lightCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 620),
+      duration: const Duration(milliseconds: 700),
+    );
+    _checkCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 560),
     );
     _textCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 480),
+      duration: const Duration(milliseconds: 520),
     );
     _exitCtrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 380),
     );
 
-    _logoScale = Tween<double>(begin: 0.68, end: 1.0).animate(
-      CurvedAnimation(parent: _logoCtrl, curve: Curves.easeOutBack),
+    _check = CurvedAnimation(parent: _checkCtrl, curve: Curves.easeInOutCubic);
+    _textOpacity = CurvedAnimation(
+      parent: _textCtrl,
+      curve: const Interval(0.2, 1, curve: Curves.easeOut),
     );
-    _logoOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _logoCtrl,
-        curve: const Interval(0.0, 0.55, curve: Curves.easeOut),
-      ),
-    );
-    _textOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _textCtrl, curve: Curves.easeOut),
-    );
-    _textSlide = Tween<Offset>(
-      begin: const Offset(0, 0.25),
-      end: Offset.zero,
-    ).animate(CurvedAnimation(parent: _textCtrl, curve: Curves.easeOut));
-    _exitOpacity = Tween<double>(begin: 1.0, end: 0.0).animate(
-      CurvedAnimation(parent: _exitCtrl, curve: Curves.easeIn),
-    );
+    _rise = CurvedAnimation(parent: _textCtrl, curve: Curves.easeOutCubic);
+    _exitOpacity = Tween<double>(
+      begin: 1.0,
+      end: 0.0,
+    ).animate(CurvedAnimation(parent: _exitCtrl, curve: Curves.easeIn));
 
     _runSequence();
   }
 
   Future<void> _runSequence() async {
     try {
-      await Future.delayed(const Duration(milliseconds: 120));
-      await _logoCtrl.forward();
-      await Future.delayed(const Duration(milliseconds: 80));
-      await _textCtrl.forward();
-      await Future.delayed(const Duration(milliseconds: 860));
-      await _exitCtrl.forward();
+      final motion = await LocalPrefsService.getBool(
+        'settings_animations',
+        defaultValue: true,
+      );
+      if (!mounted) return;
+      if (motion) {
+        _lightCtrl.forward();
+        await Future.delayed(const Duration(milliseconds: 180));
+        await _checkCtrl.forward();
+        Haptics.lightImpact();
+        await Future.delayed(const Duration(milliseconds: 60));
+        await _textCtrl.forward();
+        await Future.delayed(const Duration(milliseconds: 720));
+        await _exitCtrl.forward();
+      } else {
+        // Reduced motion: the finished mark at once, no drawing.
+        _lightCtrl.value = 1;
+        _checkCtrl.value = 1;
+        _textCtrl.value = 1;
+        await Future.delayed(const Duration(milliseconds: 600));
+      }
       if (!mounted) return;
 
       final onboardingDone = await LocalPrefsService.getBool('onboarding_done');
       final savedSymbol = await LocalPrefsService.getString('currency_symbol');
       final savedCode = await LocalPrefsService.getString('currency_code');
       final savedTheme = await loadThemeMode();
-      final savedAnimations = await LocalPrefsService.getBool('settings_animations', defaultValue: true);
-      final savedHideAmounts = await LocalPrefsService.getBool('settings_hide_amounts', defaultValue: false);
-      final savedHaptics = await LocalPrefsService.getBool('settings_haptics', defaultValue: true);
+      final savedAnimations = await LocalPrefsService.getBool(
+        'settings_animations',
+        defaultValue: true,
+      );
+      final savedHideAmounts = await LocalPrefsService.getBool(
+        'settings_hide_amounts',
+        defaultValue: false,
+      );
+      final savedHaptics = await LocalPrefsService.getBool(
+        'settings_haptics',
+        defaultValue: true,
+      );
 
       // Static gates read outside Riverpod (haptics calls, route transitions,
       // deep money widgets).
@@ -143,189 +170,107 @@ class _SplashPageState extends ConsumerState<SplashPage> with TickerProviderStat
 
   @override
   void dispose() {
-    _logoCtrl.dispose();
+    _lightCtrl.dispose();
+    _checkCtrl.dispose();
     _textCtrl.dispose();
     _exitCtrl.dispose();
     super.dispose();
   }
 
+  /// Half the height of the wordmark block (gap + "Vexa" + subtitle): the
+  /// tile starts this much lower, at the exact centre like the native image.
+  static const double _riseBy = (26 + 42 + 6 + 11) / 2;
+
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    // Always dark, like the native splash it continues.
+    return Theme(
+      data: AppTheme.dark,
+      child: Builder(builder: _buildDark),
+    );
+  }
 
-    final bg = isDark ? const Color(0xFF09090F) : const Color(0xFFF7F6F2);
-    final blobColor =
-        isDark ? const Color(0x0800D68F) : const Color(0xFFEBEAE3);
-    final logoBox = isDark ? const Color(0xFFF0F0EE) : const Color(0xFF0D0D14);
-    final checkColor =
-        isDark ? const Color(0xFF09090F) : const Color(0xFFF7F6F2);
-    final titleColor =
-        isDark ? const Color(0xFFF0F0EE) : const Color(0xFF0D0D14);
-    final subtitleColor =
-        isDark ? const Color(0xFF9090B0) : const Color(0xFF9090A8);
-    final indicatorBg =
-        isDark ? const Color(0xFF1A1A2E) : const Color(0xFFDDDCD6);
-    final indicatorIcon =
-        isDark ? const Color(0xFF9090B0) : const Color(0xFF5A5A7A);
-
+  Widget _buildDark(BuildContext context) {
+    final c = context.colors;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle(
+      value: const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
-        systemNavigationBarColor: bg,
+        statusBarIconBrightness: Brightness.light,
+        systemNavigationBarColor: AppColors.splashBase,
       ),
       child: Scaffold(
-        backgroundColor: bg,
+        backgroundColor: AppColors.splashBase,
         body: FadeTransition(
           opacity: _exitOpacity,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              return SizedBox(
-                width: constraints.maxWidth,
-                height: constraints.maxHeight,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    // Background ambient blob
-                    Positioned(
-                      bottom: -constraints.maxHeight * 0.08,
-                      left: constraints.maxWidth * 0.08,
-                      right: constraints.maxWidth * 0.08,
-                      child: Container(
-                        height: constraints.maxHeight * 0.52,
-                        decoration: BoxDecoration(
-                          color: blobColor,
-                          borderRadius: BorderRadius.circular(240),
-                        ),
-                      ),
-                    ),
-
-                    // Centered logo + wordmark
-                    Column(
+          // Full screen, so the mark sits at the exact centre where the
+          // native splash left it (a bare Stack would shrink to the logo).
+          child: Stack(
+            fit: StackFit.expand,
+            alignment: Alignment.center,
+            children: [
+              // The light of the chosen colour.
+              Positioned.fill(
+                child: FadeTransition(
+                  opacity: _lightCtrl,
+                  child: const Stack(
+                    children: [VxBackdrop(anchor: VxAuroraAnchor.center)],
+                  ),
+                ),
+              ),
+              AnimatedBuilder(
+                animation: Listenable.merge([_checkCtrl, _textCtrl]),
+                builder: (context, _) => Center(
+                  child: Transform.translate(
+                    offset: Offset(0, _riseBy * (1 - _rise.value)),
+                    child: Column(
                       mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        ScaleTransition(
-                          scale: _logoScale,
-                          child: FadeTransition(
-                            opacity: _logoOpacity,
-                            child: Container(
-                              width: 92,
-                              height: 92,
-                              decoration: BoxDecoration(
-                                color: logoBox,
-                                borderRadius: BorderRadius.circular(28),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(
-                                        alpha: isDark ? 0.35 : 0.10),
-                                    blurRadius: 36,
-                                    spreadRadius: -6,
-                                    offset: const Offset(0, 14),
-                                  ),
-                                ],
-                              ),
-                              child: Center(
-                                child: CustomPaint(
-                                  size: const Size(46, 46),
-                                  painter: _CheckPainter(color: checkColor),
-                                ),
-                              ),
-                            ),
-                          ),
+                        VxLogoMark(
+                          size: 92,
+                          checkProgress: _check.value,
+                          shadow: false,
                         ),
-
                         const SizedBox(height: 26),
-
-                        SlideTransition(
-                          position: _textSlide,
-                          child: FadeTransition(
-                            opacity: _textOpacity,
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  'Vexa',
-                                  style: TextStyle(
-                                    fontFamily: 'Plus Jakarta Sans',
-                                    fontSize: 42,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: -1.8,
-                                    height: 1.0,
-                                    color: titleColor,
-                                  ),
+                        Opacity(
+                          opacity: _textOpacity.value,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'Vexa',
+                                style: TextStyle(
+                                  fontFamily: AppTypography.displayFamily,
+                                  fontSize: 42,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -1.8,
+                                  height: 1.0,
+                                  color: c.textPrimary,
                                 ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  'PERSONAL FINANCE',
-                                  style: TextStyle(
-                                    fontFamily: 'Plus Jakarta Sans',
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w500,
-                                    letterSpacing: 3.8,
-                                    height: 1.0,
-                                    color: subtitleColor,
-                                  ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                'PERSONAL FINANCE',
+                                style: TextStyle(
+                                  fontFamily: AppTypography.displayFamily,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w500,
+                                  letterSpacing: 3.8,
+                                  height: 1.0,
+                                  color: c.textTertiary,
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
                     ),
-
-                    // Bottom scroll indicator
-                    Positioned(
-                      bottom: 44,
-                      child: FadeTransition(
-                        opacity: _textOpacity,
-                        child: Container(
-                          width: 42,
-                          height: 42,
-                          decoration: BoxDecoration(
-                            color: indicatorBg,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            Icons.keyboard_arrow_down_rounded,
-                            color: indicatorIcon,
-                            size: 22,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              );
-            },
+              ),
+            ],
           ),
         ),
       ),
     );
   }
-}
-
-class _CheckPainter extends CustomPainter {
-  const _CheckPainter({required this.color});
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = size.width * 0.092
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..style = PaintingStyle.stroke;
-
-    final path = Path()
-      ..moveTo(size.width * 0.17, size.height * 0.52)
-      ..lineTo(size.width * 0.41, size.height * 0.74)
-      ..lineTo(size.width * 0.81, size.height * 0.27);
-
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(_CheckPainter old) => old.color != color;
 }

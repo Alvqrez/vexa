@@ -19,14 +19,17 @@ class Transaction {
   final String merchant;
   final double amount;
   final TransactionType type;
+
   /// WalletCategory.id (e.g. 'wc1'). Stored as-is in Isar.
   final String category;
+
   /// Subcategory.id — null cuando la transacción no tiene subcategoría.
   final String? subcategoryId;
   final DateTime date;
   final String? accountId;
   final String? note;
   final List<String> tags;
+
   /// Absolute paths to attached receipt/ticket photos on local storage.
   final List<String> imagePaths;
 
@@ -57,8 +60,9 @@ class Transaction {
       amount: amount ?? this.amount,
       type: type ?? this.type,
       category: category ?? this.category,
-      subcategoryId:
-          clearSubcategory ? null : (subcategoryId ?? this.subcategoryId),
+      subcategoryId: clearSubcategory
+          ? null
+          : (subcategoryId ?? this.subcategoryId),
       date: date ?? this.date,
       accountId: accountId ?? this.accountId,
       note: clearNote ? null : (note ?? this.note),

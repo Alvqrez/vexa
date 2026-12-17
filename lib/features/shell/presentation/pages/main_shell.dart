@@ -11,12 +11,11 @@ import '../../../../shared/widgets/app_bottom_nav.dart';
 import '../../../home/presentation/pages/home_page.dart';
 import '../../../home/presentation/pages/add_transaction_page.dart';
 import '../../../home/presentation/pages/quick_add_sheet.dart';
-import '../../../home/presentation/pages/category_picker_sheet.dart';
-import '../../../wallet/domain/models/wallet_category.dart';
 import '../../../wallet/presentation/pages/wallet_page.dart';
 import '../../../coach/presentation/pages/vexa_coach_page.dart';
-import '../../../budget/presentation/pages/budget_page.dart';
-import '../../../goals/presentation/pages/goals_page.dart';
+import '../../../investments/presentation/pages/investments_page.dart';
+import '../../../plan/presentation/pages/plan_page.dart';
+import '../../../../shared/navigation/app_tabs.dart';
 import '../../../goals/domain/models/financial_goal.dart';
 import '../../../goals/presentation/providers/goals_provider.dart';
 import '../../../subscriptions/presentation/pages/subscriptions_page.dart';
@@ -30,6 +29,11 @@ import '../../../home/domain/models/recurring_transaction.dart';
 import '../../../home/presentation/pages/recurring_transactions_page.dart';
 import '../../../home/domain/models/transfer_record.dart';
 import '../../../home/presentation/providers/home_provider.dart';
+import '../../../../shared/design_system/vx_components.dart';
+import '../../../../shared/design_system/vx_forms.dart';
+import '../../../../shared/design_system/vx_dialogs.dart';
+import '../../../../core/money/cash_money.dart';
+import '../../../home/presentation/widgets/funds_guard.dart';
 
 class MainShell extends ConsumerStatefulWidget {
   const MainShell({super.key});
@@ -53,34 +57,40 @@ class _TutorialStep {
 
 const _kTutorialSteps = [
   _TutorialStep(
-    navIndex: 0,
+    navIndex: AppTab.home,
     title: 'Inicio',
-    description: 'Ve tu saldo total, el resumen del mes y las últimas transacciones de todas tus cuentas.',
+    description:
+        'Tu patrimonio, el resumen del mes y las últimas transacciones de todas tus cuentas.',
   ),
   _TutorialStep(
-    navIndex: 1,
-    title: 'Cartera',
-    description: 'Gestiona tus cuentas y organiza las categorías de gastos e ingresos.',
+    navIndex: AppTab.wallet,
+    title: 'Cuentas',
+    description:
+        'Tus cuentas como tarjetas: desliza la pila para verlas, toca una para abrirla. Aquí también están las transferencias, la importación de estados de cuenta y las categorías.',
   ),
   _TutorialStep(
-    navIndex: 2,
+    navIndex: AppTab.investments,
+    title: 'Invertir',
+    description:
+        'Registra tus inversiones (Mercado Pago, Bitcoin…) y sigue su valor, rendimiento y costo promedio. Todo es informativo: Vexa nunca opera por ti.',
+  ),
+  _TutorialStep(
+    navIndex: AppTab.plan,
+    title: 'Plan',
+    description:
+        'Presupuesto, metas de ahorro y compromisos (suscripciones, préstamos y pagos recurrentes), en un solo lugar.',
+  ),
+  _TutorialStep(
+    navIndex: AppTab.coach,
     title: 'Vexa Coach',
-    description: 'Tu centro de inteligencia financiera: score, insights, retos, proyecciones y el análisis completo de tu mes.',
-  ),
-  _TutorialStep(
-    navIndex: 3,
-    title: 'Presupuesto',
-    description: 'Asigna límites de gasto por categoría y controla que no te pases.',
-  ),
-  _TutorialStep(
-    navIndex: 4,
-    title: 'Metas',
-    description: 'Define objetivos de ahorro y sigue tu progreso hacia cada uno.',
+    description:
+        'Tu centro de inteligencia financiera: score, insights, retos, proyecciones y el análisis completo de tu mes.',
   ),
   _TutorialStep(
     navIndex: -1,
     title: 'Registro rápido',
-    description: 'Toca el botón y registra un gasto en segundos: monto, categoría y listo. Desde ahí también creas ingresos, transferencias, metas y suscripciones.',
+    description:
+        'Toca el botón y registra un gasto en segundos: monto, categoría y listo. Desde ahí también creas ingresos, transferencias, metas y suscripciones.',
   ),
 ];
 
@@ -93,13 +103,31 @@ class _MainShellState extends ConsumerState<MainShell>
   bool _showTutorial = false;
   int _tutorialStep = 0;
 
+  // Order must match AppTab.
   static const _pages = [
     HomePage(),
     WalletPage(),
+    InvestmentsPage(),
+    PlanPage(),
     VexaCoachPage(),
-    BudgetPage(),
-    GoalsPage(),
   ];
+
+  /// The goals screen has its own "Nueva meta" action, so the quick-add FAB
+  /// steps aside there (same behaviour as when Metas was its own tab).
+  bool _fabHidden(int tab, PlanSection section) =>
+      tab == AppTab.plan && section == PlanSection.goals;
+
+  void _syncFab() {
+    final hidden = _fabHidden(
+      ref.read(selectedNavIndexProvider),
+      ref.read(planSectionProvider),
+    );
+    if (hidden) {
+      _fabCtrl.reverse();
+    } else {
+      _fabCtrl.forward();
+    }
+  }
 
   @override
   void initState() {
@@ -159,8 +187,10 @@ class _MainShellState extends ConsumerState<MainShell>
       final today = DateTime(now.year, now.month, now.day);
 
       // Build a set of existing transaction IDs to prevent duplicates on restart.
-      final existingIds =
-          ref.read(transactionsProvider).map((t) => t.id).toSet();
+      final existingIds = ref
+          .read(transactionsProvider)
+          .map((t) => t.id)
+          .toSet();
 
       bool changed = false;
       final updated = <RecurringTransaction>[];
@@ -179,13 +209,15 @@ class _MainShellState extends ConsumerState<MainShell>
               backfillCount < _kMaxBackfillPerRule) {
             backfillCount++;
 
-            final dayAllowed = current.weekDays == null ||
+            final dayAllowed =
+                current.weekDays == null ||
                 current.weekDays!.isEmpty ||
                 current.weekDays!.contains(current.nextDate.weekday);
             if (dayAllowed) {
               final baseType = TransactionType.values.firstWhere(
-                  (v) => v.name == current.type,
-                  orElse: () => TransactionType.expense);
+                (v) => v.name == current.type,
+                orElse: () => TransactionType.expense,
+              );
               for (var i = 0; i < current.timesPerOccurrence; i++) {
                 final nd = current.nextDate;
                 final txId =
@@ -207,7 +239,9 @@ class _MainShellState extends ConsumerState<MainShell>
               }
             }
             final nextD = current.frequency.nextDateFrom(
-                current.nextDate, current.weekDays);
+              current.nextDate,
+              current.weekDays,
+            );
             current = current.copyWith(nextDate: nextD);
             changed = true;
           }
@@ -229,20 +263,19 @@ class _MainShellState extends ConsumerState<MainShell>
       }
 
       if ((failCount > 0 || cappedCount > 0) && mounted) {
-        final c = context.colors;
-        final msg = cappedCount > 0
-            ? 'Algunas transacciones recurrentes tienen más de $_kMaxBackfillPerRule cobros pendientes. Revísalas en Recurrentes.'
-            : 'No se pudieron procesar $failCount transacción(es) recurrente(s).';
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(
-            msg,
-            style: AppTypography.labelM.copyWith(color: c.textPrimary),
-          ),
-          backgroundColor: c.card,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppSpacing.cardRadius)),
-        ));
+        await showVxNotice(
+          context,
+          kind: VxNoticeKind.info,
+          title: cappedCount > 0
+              ? 'Recurrentes por revisar'
+              : 'No se pudieron registrar',
+          message: cappedCount > 0
+              ? 'Algunas transacciones recurrentes tienen más de '
+                    '$_kMaxBackfillPerRule cobros pendientes. Revísalas en '
+                    'Recurrentes.'
+              : 'No se pudieron procesar $failCount transacción(es) '
+                    'recurrente(s).',
+        );
       }
     } catch (_) {}
   }
@@ -271,7 +304,8 @@ class _MainShellState extends ConsumerState<MainShell>
 
     // Subscription expiry alerts
     if (prefs.subscriptionAlerts) {
-      final subs = ref.read(subscriptionsProvider)
+      final subs = ref
+          .read(subscriptionsProvider)
           .where((s) => s.isActive && s.daysUntilBilling <= 3)
           .toList();
       for (var i = 0; i < subs.length; i++) {
@@ -323,11 +357,22 @@ class _MainShellState extends ConsumerState<MainShell>
   Widget build(BuildContext context) {
     final index = ref.watch(selectedNavIndexProvider);
 
-    ref.listen<int>(selectedNavIndexProvider, (_, next) {
-      if (next == 4) {
-        _fabCtrl.reverse();
-      } else {
-        _fabCtrl.forward();
+    ref.listen<int>(selectedNavIndexProvider, (_, _) => _syncFab());
+    ref.listen<PlanSection>(planSectionProvider, (_, _) => _syncFab());
+    ref.listen<(ShellRequest, int)?>(shellRequestProvider, (_, next) {
+      if (next == null) return;
+      final accountId = ref.read(shellRequestAccountProvider);
+      ref.read(shellRequestAccountProvider.notifier).state = null;
+      switch (next.$1) {
+        case ShellRequest.quickAdd:
+          _openQuickAdd(context, accountId: accountId);
+        case ShellRequest.transfer:
+          showModalBottomSheet(
+            context: context,
+            isScrollControlled: true,
+            backgroundColor: Colors.transparent,
+            builder: (_) => _TransferSheet(fromAccountId: accountId),
+          );
       }
     });
 
@@ -346,12 +391,20 @@ class _MainShellState extends ConsumerState<MainShell>
             // ── Animated tab content ───────────────────────────────────
             _FadeIndexedStack(index: index, children: _pages),
 
-            // ── Bottom nav ─────────────────────────────────────────────
-            const Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: AppBottomNav(),
+            // ── Floating glass tab capsule ─────────────────────────────
+            // It widens into the quick-add circle's slot when that hides.
+            AnimatedBuilder(
+              animation: _fabCtrl,
+              builder: (context, child) => Positioned(
+                left: AppSpacing.bottomNavSide,
+                right:
+                    AppSpacing.bottomNavSide +
+                    (AppSpacing.bottomNavHeight + AppSpacing.bottomNavGap) *
+                        Curves.easeOutCubic.transform(_fabCtrl.value),
+                bottom: navBarBottom(context),
+                child: child!,
+              ),
+              child: const AppBottomNav(),
             ),
 
             // ── Tutorial coach marks ───────────────────────────────────
@@ -363,12 +416,10 @@ class _MainShellState extends ConsumerState<MainShell>
                 onSkip: _endTutorial,
               ),
 
-            // ── Quick add FAB ──────────────────────────────────────────
+            // ── Quick add (glass circle beside the capsule) ────────────
             Positioned(
-              right: AppSpacing.screenPadding,
-              bottom: AppSpacing.bottomNavHeight +
-                  AppSpacing.bottomNavBottomPadding +
-                  AppSpacing.lg,
+              right: AppSpacing.bottomNavSide,
+              bottom: navBarBottom(context),
               child: ScaleTransition(
                 scale: CurvedAnimation(
                   parent: _fabCtrl,
@@ -379,7 +430,11 @@ class _MainShellState extends ConsumerState<MainShell>
                     parent: _fabCtrl,
                     curve: Curves.easeOut,
                   ),
-                  child: _QuickAddFab(onTap: () { _openQuickAdd(context); }),
+                  child: _QuickAddFab(
+                    onTap: () {
+                      _openQuickAdd(context);
+                    },
+                  ),
                 ),
               ),
             ),
@@ -389,92 +444,40 @@ class _MainShellState extends ConsumerState<MainShell>
     );
   }
 
-  Future<void> _openQuickAdd(BuildContext context) async {
-    final lastAccountId = await LocalPrefsService.getString('last_account_id');
+  Future<void> _openQuickAdd(BuildContext context, {String? accountId}) async {
+    final lastAccountId =
+        accountId ?? await LocalPrefsService.getString('last_account_id');
     if (!context.mounted) return;
-
-    TransactionType currentType = TransactionType.expense;
-    String? categoryId;
-    String? subcategoryId;
-    String? pendingAmount;
-
-    while (context.mounted) {
-      // Step 1: Category picker
-      final catResult = await showModalBottomSheet<CategorySelection>(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: Colors.transparent,
-        useSafeArea: true,
-        enableDrag: false,
-        builder: (_) => CategoryPickerSheet(
-          initialType: currentType,
-          selectedCategoryId: categoryId,
-          selectedSubcategoryId: subcategoryId,
+    await Navigator.of(context).push(
+      QuickAddPage.route(
+        initialAccountId: lastAccountId,
+        onTransfer: () => showModalBottomSheet(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: Colors.transparent,
+          builder: (_) => const _TransferSheet(),
         ),
-      );
-      if (!context.mounted) return;
-
-      if (catResult != null) {
-        categoryId = catResult.category.id;
-        subcategoryId = catResult.subcategory?.id;
-        currentType = catResult.category.type == WalletCategoryType.income
-            ? TransactionType.income
-            : TransactionType.expense;
-      } else {
-        categoryId = null;
-        subcategoryId = null;
-      }
-
-      // Step 2: QuickAddSheet
-      final outcome = await showModalBottomSheet<QuickAddOutcome>(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: Colors.transparent,
-        useSafeArea: true,
-        builder: (_) => QuickAddSheet(
-          initialType: currentType,
-          initialCategoryId: categoryId,
-          initialSubcategoryId: subcategoryId,
-          initialAmount: pendingAmount,
-          initialAccountId: lastAccountId,
-          onTransfer: () => showModalBottomSheet(
-            context: context,
-            isScrollControlled: true,
-            backgroundColor: Colors.transparent,
-            builder: (_) => const _TransferSheet(),
-          ),
-          onGoal: () => _showAddGoal(context),
-          onSubscription: () => showModalBottomSheet(
-            context: context,
-            isScrollControlled: true,
-            backgroundColor: Colors.transparent,
-            builder: (_) => const AddSubscriptionSheet(),
-          ),
-          onMoreDetails: (type, amount, catId, subId) {
-            showTransactionSheet(
-              context,
-              defaultType: type,
-              initialAmount: amount,
-              initialCategoryId: catId,
-              initialSubcategoryId: subId,
-            );
-          },
+        onGoal: () => _showAddGoal(context),
+        onSubscription: () => showModalBottomSheet(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: Colors.transparent,
+          builder: (_) => const AddSubscriptionSheet(),
         ),
-      );
-      if (!context.mounted) return;
-
-      if (outcome is QuickAddNeedsCategory) {
-        pendingAmount = outcome.amount;
-        categoryId = null;
-        subcategoryId = null;
-        continue;
-      }
-      break;
-    }
+        onMoreDetails: (type, amount, catId, subId) => showTransactionSheet(
+          context,
+          defaultType: type,
+          initialAmount: amount,
+          initialCategoryId: catId,
+          initialSubcategoryId: subId,
+        ),
+      ),
+    );
   }
 
   void _showAddGoal(BuildContext context) {
-    ref.read(selectedNavIndexProvider.notifier).state = 4;
+    ref.read(planSectionProvider.notifier).state = PlanSection.goals;
+    ref.read(selectedNavIndexProvider.notifier).state = AppTab.plan;
     Future.delayed(const Duration(milliseconds: 320), () {
       if (!context.mounted) return;
       showModalBottomSheet(
@@ -555,20 +558,25 @@ class _QuickAddFabState extends ConsumerState<_QuickAddFab>
     // Button scale: 1.0 → 1.14 → 1.0 in a single forward pass.
     _scaleAnim = TweenSequence<double>([
       TweenSequenceItem(
-        tween: Tween(begin: 1.0, end: 1.14)
-            .chain(CurveTween(curve: Curves.easeOut)),
+        tween: Tween(
+          begin: 1.0,
+          end: 1.14,
+        ).chain(CurveTween(curve: Curves.easeOut)),
         weight: 30,
       ),
       TweenSequenceItem(
-        tween: Tween(begin: 1.14, end: 1.0)
-            .chain(CurveTween(curve: Curves.elasticOut)),
+        tween: Tween(
+          begin: 1.14,
+          end: 1.0,
+        ).chain(CurveTween(curve: Curves.elasticOut)),
         weight: 70,
       ),
     ]).animate(_pulse);
     // Ring expands outward from the FAB.
-    _ringScale = Tween<double>(begin: 1.0, end: 1.9).animate(
-      CurvedAnimation(parent: _pulse, curve: Curves.easeOut),
-    );
+    _ringScale = Tween<double>(
+      begin: 1.0,
+      end: 1.9,
+    ).animate(CurvedAnimation(parent: _pulse, curve: Curves.easeOut));
     // Ring fades in quickly then fades out slowly.
     _ringOpacity = TweenSequence<double>([
       TweenSequenceItem(tween: Tween(begin: 0.0, end: 0.65), weight: 15),
@@ -598,57 +606,50 @@ class _QuickAddFabState extends ConsumerState<_QuickAddFab>
             Transform.scale(
               scale: _ringScale.value,
               child: Container(
-                width: 52,
-                height: 52,
+                width: AppSpacing.bottomNavHeight,
+                height: AppSpacing.bottomNavHeight,
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(16),
+                  shape: BoxShape.circle,
                   border: Border.all(
-                    color: AppColors.emerald
-                        .withValues(alpha: _ringOpacity.value),
+                    color: AppColors.accent.withValues(
+                      alpha: _ringOpacity.value,
+                    ),
                     width: 2.5,
                   ),
                 ),
               ),
             ),
             // Button with combined press + pulse scale.
-            Transform.scale(
-              scale: _scaleAnim.value,
-              child: child,
-            ),
+            Transform.scale(scale: _scaleAnim.value, child: child),
           ],
         );
       },
-      child: GestureDetector(
-        onTapDown: (_) => _press.reverse(),
-        onTapUp: (_) => _press.forward(),
-        onTapCancel: () => _press.forward(),
-        onTap: () {
-          Haptics.selectionClick();
-          widget.onTap();
-        },
-        child: ScaleTransition(
-          scale: _press,
-          child: Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [AppColors.emerald, AppColors.emeraldDim],
-              ),
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.emerald.withValues(alpha: 0.32),
-                  blurRadius: 20,
-                  spreadRadius: -4,
-                  offset: const Offset(0, 8),
+      child: Semantics(
+        button: true,
+        label: 'Registro rápido',
+        child: GestureDetector(
+          onTapDown: (_) => _press.reverse(),
+          onTapUp: (_) => _press.forward(),
+          onTapCancel: () => _press.forward(),
+          onTap: () {
+            Haptics.selectionClick();
+            widget.onTap();
+          },
+          child: ScaleTransition(
+            scale: _press,
+            child: VxGlass(
+              role: VxGlassRole.chrome,
+              shape: BoxShape.circle,
+              strength: 1.55,
+              child: SizedBox.square(
+                dimension: AppSpacing.bottomNavHeight,
+                child: Icon(
+                  Icons.add_rounded,
+                  color: context.colors.textPrimary,
+                  size: 30,
                 ),
-              ],
+              ),
             ),
-            child: const Icon(Icons.add_rounded,
-                color: AppColors.textInverse, size: 26),
           ),
         ),
       ),
@@ -700,15 +701,21 @@ class _FadeIndexedStackState extends State<_FadeIndexedStack>
     });
     // Cache CurvedAnimation and slide animations to avoid re-creating (and
     // leaking) animation objects on every build call.
-    _anims = List.generate(n, (i) => CurvedAnimation(
-      parent: _ctrls[i],
-      curve: Curves.easeOutCubic,
-      reverseCurve: Curves.easeInCubic,
-    ));
-    _slideAnims = List.generate(n, (i) => Tween<Offset>(
-      begin: const Offset(0, 0.03),
-      end: Offset.zero,
-    ).animate(_anims[i]));
+    _anims = List.generate(
+      n,
+      (i) => CurvedAnimation(
+        parent: _ctrls[i],
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      ),
+    );
+    _slideAnims = List.generate(
+      n,
+      (i) => Tween<Offset>(
+        begin: const Offset(0, 0.03),
+        end: Offset.zero,
+      ).animate(_anims[i]),
+    );
   }
 
   @override
@@ -773,7 +780,7 @@ class _QuickAddGoalSheetState extends ConsumerState<_QuickAddGoalSheet> {
     Icons.home_rounded,
     Icons.savings_rounded,
   ];
-  static const _colors = [
+  static final _colors = [
     AppColors.petroleum,
     AppColors.emerald,
     AppColors.catFood,
@@ -789,182 +796,81 @@ class _QuickAddGoalSheetState extends ConsumerState<_QuickAddGoalSheet> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final title = _titleCtrl.text.trim();
     final target = double.tryParse(_targetCtrl.text.replaceAll(',', '.'));
     if (title.isEmpty || target == null || target <= 0) {
-      Haptics.heavyImpact();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Completa el nombre y el monto objetivo')),
+      await showVxCannot(
+        context,
+        title: title.isEmpty ? 'Falta el nombre' : 'Falta el monto',
+        message: title.isEmpty
+            ? 'Escribe un nombre para la meta.'
+            : 'Escribe un monto objetivo mayor a cero.',
       );
       return;
     }
-    ref.read(goalsProvider.notifier).add(FinancialGoal(
-          id: generateId(),
-          title: title,
-          icon: _icon,
-          color: _color,
-          current: 0,
-          target: target,
-          deadline: DateTime.now().add(const Duration(days: 90)),
-        ));
+    ref
+        .read(goalsProvider.notifier)
+        .add(
+          FinancialGoal(
+            id: generateId(),
+            title: title,
+            icon: _icon,
+            color: _color,
+            current: 0,
+            target: target,
+            deadline: DateTime.now().add(const Duration(days: 90)),
+          ),
+        );
     Haptics.mediumImpact();
     Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final bottom = MediaQuery.of(context).viewInsets.bottom;
-    return Container(
-      padding:
-          EdgeInsets.fromLTRB(AppSpacing.xxl, AppSpacing.md, AppSpacing.xxl, AppSpacing.xxl + bottom),
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius:
-            const BorderRadius.vertical(top: Radius.circular(AppSpacing.cardRadiusL)),
-      ),
-      child: SingleChildScrollView(child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Center(
-            child: Container(
-              width: 36,
-              height: 4,
-              margin: const EdgeInsets.only(bottom: AppSpacing.xl),
-              decoration: BoxDecoration(
-                color: c.textTertiary.withValues(alpha: 0.4),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
-          Text('Nueva meta',
-              style: TextStyle(
-                  color: c.textPrimary,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700)),
-          const SizedBox(height: AppSpacing.xl),
-          _GoalField(_titleCtrl, 'Nombre de la meta', Icons.label_outline_rounded),
-          const SizedBox(height: AppSpacing.md),
-          _GoalField(_targetCtrl, 'Monto objetivo', Icons.attach_money_rounded,
-              numeric: true),
-          const SizedBox(height: AppSpacing.lg),
-          Wrap(
-            spacing: AppSpacing.sm,
-            children: _icons.map((ic) {
-              final sel = ic == _icon;
-              return GestureDetector(
-                onTap: () => setState(() => _icon = ic),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: sel
-                        ? _color.withValues(alpha: 0.18)
-                        : c.glass,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                        color: sel
-                            ? _color.withValues(alpha: 0.5)
-                            : c.glassBorder),
-                  ),
-                  child: Icon(ic,
-                      size: 20,
-                      color: sel ? _color : c.textTertiary),
-                ),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Wrap(
-            spacing: AppSpacing.sm,
-            children: _colors.map((c) {
-              final sel = c.toARGB32() == _color.toARGB32();
-              return GestureDetector(
-                onTap: () => setState(() => _color = c),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    color: c,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                        color: sel ? Colors.white : Colors.transparent,
-                        width: 2.5),
-                  ),
-                  child: sel
-                      ? const Icon(Icons.check_rounded,
-                          size: 14, color: Colors.white)
-                      : null,
-                ),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: AppSpacing.xl),
-          GestureDetector(
-            onTap: _submit,
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                    colors: [AppColors.emerald, AppColors.emeraldDim]),
-                borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-                boxShadow: [
-                  BoxShadow(
-                      color: AppColors.emerald.withValues(alpha: 0.30),
-                      blurRadius: 20,
-                      offset: const Offset(0, 6)),
-                ],
-              ),
-              child: const Text('Crear meta',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                      color: AppColors.textInverse,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 15)),
-            ),
-          ),
-        ],
-      )),
-    );
-  }
-}
-
-class _GoalField extends StatelessWidget {
-  const _GoalField(this.controller, this.hint, this.icon, {this.numeric = false});
-  final TextEditingController controller;
-  final String hint;
-  final IconData icon;
-  final bool numeric;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      decoration: BoxDecoration(
-        color: c.glass,
-        borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-        border: Border.all(color: c.glassBorder, width: 0.5),
-      ),
-      child: TextField(
-        controller: controller,
-        autofocus: !numeric,
-        keyboardType:
-            numeric ? const TextInputType.numberWithOptions(decimal: true) : null,
-        style: TextStyle(color: c.textPrimary, fontSize: 14),
-        decoration: InputDecoration(
-          hintText: hint,
-          hintStyle: TextStyle(color: c.textTertiary, fontSize: 14),
-          prefixIcon: Icon(icon, size: 18, color: c.textTertiary),
-          border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.lg, vertical: AppSpacing.md),
+    return VxFormSheet(
+      title: 'Nueva meta',
+      primaryLabel: 'Crear meta',
+      onPrimary: _submit,
+      children: [
+        Center(child: VxGlyph(_icon, color: _color, size: 64)),
+        VxAmountInput(
+          controller: _targetCtrl,
+          currency: ref.watch(currencySymbolProvider),
+          label: 'Monto objetivo',
         ),
-      ),
+        VxFormSection(
+          children: [
+            VxFormTextRow(
+              label: 'Nombre',
+              controller: _titleCtrl,
+              hint: 'Nombre de la meta',
+              autofocus: true,
+            ),
+          ],
+        ),
+        VxFormSection(
+          title: 'Ícono',
+          children: [
+            VxIconChoices(
+              icons: _icons,
+              selected: _icon,
+              color: _color,
+              onChanged: (ic) => setState(() => _icon = ic),
+            ),
+          ],
+        ),
+        VxFormSection(
+          title: 'Color',
+          children: [
+            VxColorChoices(
+              colors: _colors,
+              selected: _color,
+              onChanged: (col) => setState(() => _color = col),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -996,8 +902,9 @@ class _TutorialOverlayState extends State<_TutorialOverlay>
   void initState() {
     super.initState();
     _ctrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 320))
-      ..forward();
+      vsync: this,
+      duration: const Duration(milliseconds: 320),
+    )..forward();
     _fade = CurvedAnimation(parent: _ctrl, curve: Curves.easeOut);
   }
 
@@ -1017,30 +924,29 @@ class _TutorialOverlayState extends State<_TutorialOverlay>
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
     final step = widget.steps[widget.step];
-    const sp = AppSpacing.screenPadding;
     const navH = AppSpacing.bottomNavHeight;
-    const navBP = AppSpacing.bottomNavBottomPadding;
-
-    final navCenterY = size.height - navBP - navH / 2;
-    final tabW = (size.width - 2 * sp) / 5;
+    // Same geometry as the floating capsule (see AppBottomNav / app_tabs).
+    final navCenterY = size.height - navBarBottom(context) - navH / 2;
 
     final Offset center;
     final double radius;
     if (step.navIndex >= 0) {
-      center = Offset(sp + (step.navIndex + 0.5) * tabW, navCenterY);
+      center = Offset(navTabCenterX(size.width, step.navIndex), navCenterY);
       radius = 34;
     } else {
-      // FAB
+      // Quick-add circle
       center = Offset(
-        size.width - sp - 28,
-        size.height - navH - navBP - AppSpacing.lg - 28,
+        size.width - AppSpacing.bottomNavSide - navH / 2,
+        navCenterY,
       );
-      radius = 36;
+      radius = 40;
     }
 
     // Card sits above the spotlight, clamped within safe area
-    final cardTop =
-        (center.dy - radius - 20 - 190).clamp(16.0, size.height - 240.0);
+    final cardTop = (center.dy - radius - 20 - 190).clamp(
+      16.0,
+      size.height - 240.0,
+    );
 
     return Positioned.fill(
       child: FadeTransition(
@@ -1084,17 +990,12 @@ class _SpotlightPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.saveLayer(
-        Rect.fromLTWH(0, 0, size.width, size.height), Paint());
+    canvas.saveLayer(Rect.fromLTWH(0, 0, size.width, size.height), Paint());
     canvas.drawRect(
       Rect.fromLTWH(0, 0, size.width, size.height),
       Paint()..color = Colors.black.withValues(alpha: 0.78),
     );
-    canvas.drawCircle(
-      center,
-      radius,
-      Paint()..blendMode = BlendMode.clear,
-    );
+    canvas.drawCircle(center, radius, Paint()..blendMode = BlendMode.clear);
     canvas.restore();
   }
 
@@ -1124,19 +1025,9 @@ class _TutorialCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Container(
+    return VxGlass(
+      radius: AppSpacing.cardRadiusL,
       padding: const EdgeInsets.all(AppSpacing.xl),
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: BorderRadius.circular(AppSpacing.cardRadiusL),
-        border: Border.all(color: c.glassBorderStrong, width: 0.5),
-        boxShadow: [
-          BoxShadow(
-              color: Colors.black.withValues(alpha: 0.45),
-              blurRadius: 28,
-              offset: const Offset(0, 8)),
-        ],
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -1144,16 +1035,17 @@ class _TutorialCard extends StatelessWidget {
           Row(
             children: [
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
                 decoration: BoxDecoration(
                   color: AppColors.emeraldSurface,
-                  borderRadius:
-                      BorderRadius.circular(AppSpacing.pillRadius),
+                  borderRadius: BorderRadius.circular(AppSpacing.pillRadius),
                 ),
-                child: Text('${step + 1} / $total',
-                    style: AppTypography.eyebrow
-                        .copyWith(color: AppColors.emerald)),
+                child: Text(
+                  '${step + 1} / $total',
+                  style: AppTypography.eyebrow.copyWith(
+                    color: AppColors.emerald,
+                  ),
+                ),
               ),
               const Spacer(),
               GestureDetector(
@@ -1161,19 +1053,26 @@ class _TutorialCard extends StatelessWidget {
                   Haptics.selectionClick();
                   onSkip();
                 },
-                child: Text('Omitir',
-                    style: AppTypography.labelM
-                        .copyWith(color: c.textTertiary)),
+                child: Text(
+                  'Omitir',
+                  style: AppTypography.labelM.copyWith(color: c.textTertiary),
+                ),
               ),
             ],
           ),
           const SizedBox(height: AppSpacing.md),
-          Text(title,
-              style: AppTypography.headingS.copyWith(color: c.textPrimary)),
+          Text(
+            title,
+            style: AppTypography.headingS.copyWith(color: c.textPrimary),
+          ),
           const SizedBox(height: AppSpacing.sm),
-          Text(description,
-              style: AppTypography.bodyM.copyWith(
-                  color: c.textSecondary, height: 1.5)),
+          Text(
+            description,
+            style: AppTypography.bodyM.copyWith(
+              color: c.textSecondary,
+              height: 1.5,
+            ),
+          ),
           const SizedBox(height: AppSpacing.lg),
           GestureDetector(
             onTap: () {
@@ -1182,26 +1081,28 @@ class _TutorialCard extends StatelessWidget {
             },
             child: Container(
               width: double.infinity,
-              padding:
-                  const EdgeInsets.symmetric(vertical: AppSpacing.md),
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                    colors: [AppColors.emerald, AppColors.emeraldDim]),
-                borderRadius:
-                    BorderRadius.circular(AppSpacing.cardRadius),
+                gradient: LinearGradient(
+                  colors: [AppColors.emerald, AppColors.emeraldDim],
+                ),
+                borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
                 boxShadow: [
                   BoxShadow(
-                      color: AppColors.emerald.withValues(alpha: 0.30),
-                      blurRadius: 16,
-                      offset: const Offset(0, 4)),
+                    color: AppColors.emerald.withValues(alpha: 0.30),
+                    blurRadius: 16,
+                    offset: const Offset(0, 4),
+                  ),
                 ],
               ),
-              child: Text(isLast ? 'Comenzar' : 'Siguiente',
-                  textAlign: TextAlign.center,
-                  style: AppTypography.labelL.copyWith(
-                    color: AppColors.textInverse,
-                    fontWeight: FontWeight.w700,
-                  )),
+              child: Text(
+                isLast ? 'Comenzar' : 'Siguiente',
+                textAlign: TextAlign.center,
+                style: AppTypography.labelL.copyWith(
+                  color: AppColors.textInverse,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
           ),
         ],
@@ -1213,7 +1114,10 @@ class _TutorialCard extends StatelessWidget {
 // ── Transfer sheet ────────────────────────────────────────────────────────────
 
 class _TransferSheet extends ConsumerStatefulWidget {
-  const _TransferSheet();
+  const _TransferSheet({this.fromAccountId});
+
+  /// Preselected origin (swipe on a Cuentas card); null = first account.
+  final String? fromAccountId;
 
   @override
   ConsumerState<_TransferSheet> createState() => _TransferSheetState();
@@ -1228,7 +1132,13 @@ class _TransferSheetState extends ConsumerState<_TransferSheet> {
   void initState() {
     super.initState();
     final accounts = ref.read(accountsProvider);
-    if (accounts.length >= 2) {
+    final from = accounts
+        .where((a) => a.id == widget.fromAccountId)
+        .firstOrNull;
+    if (from != null) {
+      _fromId = from.id;
+      _toId = accounts.where((a) => a.id != from.id).firstOrNull?.id;
+    } else if (accounts.length >= 2) {
       _fromId = accounts.first.id;
       _toId = accounts.elementAt(1).id;
     } else if (accounts.isNotEmpty) {
@@ -1242,39 +1152,44 @@ class _TransferSheetState extends ConsumerState<_TransferSheet> {
     super.dispose();
   }
 
-  void _showError(String msg) {
-    final c = context.colors;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg,
-          style: AppTypography.labelM.copyWith(color: c.textPrimary)),
-      backgroundColor: c.card,
-      behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppSpacing.cardRadius)),
-    ));
-  }
+  void _showError(String title, String msg) =>
+      showVxCannot(context, title: title, message: msg);
 
   Future<void> _confirm() async {
-    final amount =
-        double.tryParse(_amountCtrl.text.trim().replaceAll(',', '.'));
+    final amount = double.tryParse(
+      _amountCtrl.text.trim().replaceAll(',', '.'),
+    );
     if (amount == null || amount <= 0) {
-      _showError('Ingresa un monto válido');
+      _showError('Falta el monto', 'Escribe cuánto quieres transferir.');
       return;
     }
     if (_fromId == null || _toId == null) {
-      _showError('Selecciona ambas cuentas');
+      _showError(
+        'Faltan cuentas',
+        'Elige la cuenta de origen y la de destino.',
+      );
       return;
     }
     if (_fromId == _toId) {
-      _showError('Las cuentas deben ser diferentes');
+      _showError(
+        'Misma cuenta',
+        'El origen y el destino deben ser cuentas diferentes.',
+      );
       return;
     }
-    final fromAccount =
-        ref.read(accountsProvider).firstWhere((a) => a.id == _fromId);
-    if (fromAccount.balance < amount) {
-      _showError('Saldo insuficiente en ${fromAccount.name}');
+    final fromAccount = ref
+        .read(accountsProvider)
+        .firstWhere((a) => a.id == _fromId);
+    if (!await ensureFunds(
+      context,
+      ref,
+      account: fromAccount,
+      outflow: roundCash(amount),
+      action: 'transferir',
+    )) {
       return;
     }
+    if (!mounted) return;
     Haptics.mediumImpact();
     final accounts = ref.read(accountsProvider);
     final toAccount = accounts.firstWhere((a) => a.id == _toId);
@@ -1302,304 +1217,115 @@ class _TransferSheetState extends ConsumerState<_TransferSheet> {
     }
   }
 
-  void _pickAccount({required bool isFrom}) {
-    Haptics.selectionClick();
+  Future<void> _pickAccount({required bool isFrom}) async {
     final accounts = ref.read(accountsProvider);
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (sheetCtx) {
-        final sc = sheetCtx.colors;
-        return Container(
-          decoration: BoxDecoration(
-            color: sc.card,
-            borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(AppSpacing.cardRadiusL)),
-          ),
-          padding: const EdgeInsets.fromLTRB(
-              AppSpacing.xxl, AppSpacing.md, AppSpacing.xxl, AppSpacing.xxl),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 36, height: 4,
-                  margin: const EdgeInsets.only(bottom: AppSpacing.lg),
-                  decoration: BoxDecoration(
-                    color: sc.textTertiary.withValues(alpha: 0.4),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              Text(isFrom ? 'Cuenta origen' : 'Cuenta destino',
-                  style: AppTypography.headingS.copyWith(color: sc.textPrimary)),
-              const SizedBox(height: AppSpacing.lg),
-              ...accounts.map((a) {
-                final sel = isFrom ? a.id == _fromId : a.id == _toId;
-                return GestureDetector(
-                  onTap: () {
-                    Haptics.selectionClick();
-                    setState(() {
-                      if (isFrom) { _fromId = a.id; } else { _toId = a.id; }
-                    });
-                    Navigator.of(context).pop();
-                  },
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.lg, vertical: AppSpacing.md),
-                    decoration: BoxDecoration(
-                      color: sel
-                          ? a.color.withValues(alpha: 0.12)
-                          : sc.glass,
-                      borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-                      border: Border.all(
-                        color: sel
-                            ? a.color.withValues(alpha: 0.35)
-                            : sc.glassBorder,
-                        width: sel ? 1.5 : 0.5,
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(a.icon.iconData, size: 18, color: a.color),
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(
-                          child: Text(a.name,
-                              style: AppTypography.labelL
-                                  .copyWith(color: sc.textPrimary)),
-                        ),
-                        if (sel)
-                          Icon(Icons.check_circle_rounded,
-                              size: 18, color: a.color),
-                      ],
-                    ),
-                  ),
-                );
-              }),
-            ],
-          ),
-        );
-      },
+    final picked = await showVxOptions<String>(
+      context,
+      title: isFrom ? 'Cuenta origen' : 'Cuenta destino',
+      selected: isFrom ? _fromId : _toId,
+      options: [
+        for (final a in accounts)
+          VxOption(a.id, a.name, icon: a.icon.iconData, color: a.color),
+      ],
     );
+    if (picked == null || !mounted) return;
+    setState(() {
+      if (isFrom) {
+        _fromId = picked;
+      } else {
+        _toId = picked;
+      }
+    });
+  }
+
+  void _swap() {
+    Haptics.selectionClick();
+    setState(() {
+      final t = _fromId;
+      _fromId = _toId;
+      _toId = t;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final accounts = ref.watch(accountsProvider);
     final currency = ref.watch(currencySymbolProvider);
+    final hide = ref.watch(hideAmountsProvider);
     final fromAccount = accounts.where((a) => a.id == _fromId).firstOrNull;
     final toAccount = accounts.where((a) => a.id == _toId).firstOrNull;
-    final bottom = MediaQuery.of(context).viewInsets.bottom;
-
     final c = context.colors;
 
     if (accounts.length < 2) {
-      return Container(
-        decoration: BoxDecoration(
-          color: c.card,
-          borderRadius: const BorderRadius.vertical(
-              top: Radius.circular(AppSpacing.cardRadiusL)),
-        ),
-        padding: EdgeInsets.fromLTRB(
-            AppSpacing.xxl, AppSpacing.md, AppSpacing.xxl, AppSpacing.xxl + bottom),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Center(
-              child: Container(
-                width: 36, height: 4,
-                margin: const EdgeInsets.only(bottom: AppSpacing.lg),
-                decoration: BoxDecoration(
-                  color: c.textTertiary.withValues(alpha: 0.4),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xl),
-            Icon(Icons.compare_arrows_rounded,
-                size: 40, color: c.textTertiary.withValues(alpha: 0.5)),
-            const SizedBox(height: AppSpacing.lg),
-            Text(
-              'Necesitas al menos 2 cuentas para hacer una transferencia',
-              style: AppTypography.bodyM.copyWith(color: c.textSecondary),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: AppSpacing.xl),
-            FilledButton(
-              onPressed: () => Navigator.pop(context),
-              style: FilledButton.styleFrom(
-                backgroundColor: c.glass,
-                foregroundColor: c.textPrimary,
-              ),
-              child: const Text('Entendido'),
-            ),
-          ],
-        ),
+      return VxFormSheet(
+        title: 'Transferencia',
+        primaryLabel: 'Entendido',
+        onPrimary: () => Navigator.pop(context),
+        children: const [
+          VxEmptyState(
+            icon: Icons.compare_arrows_rounded,
+            title: 'Necesitas otra cuenta',
+            message:
+                'Necesitas al menos 2 cuentas para hacer una transferencia',
+          ),
+        ],
       );
     }
 
-    return Container(
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(AppSpacing.cardRadiusL)),
-      ),
-      padding: EdgeInsets.fromLTRB(AppSpacing.xxl, AppSpacing.md,
-          AppSpacing.xxl, AppSpacing.xxl + bottom),
-      child: SingleChildScrollView(child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Center(
-            child: Container(
-              width: 36, height: 4,
-              margin: const EdgeInsets.only(bottom: AppSpacing.lg),
-              decoration: BoxDecoration(
-                color: c.textTertiary.withValues(alpha: 0.4),
-                borderRadius: BorderRadius.circular(2),
-              ),
+    return VxFormSheet(
+      title: 'Transferencia',
+      primaryLabel: 'Confirmar transferencia',
+      onPrimary: _confirm,
+      children: [
+        VxAmountInput(
+          controller: _amountCtrl,
+          currency: currency,
+          label: 'Monto',
+          autofocus: true,
+          caption: fromAccount == null
+              ? null
+              : 'Disponible en ${fromAccount.name}: '
+                    '${maskMoney(hide, formatAmount(fromAccount.balance, symbol: currency))}',
+        ),
+        VxFormSection(
+          dividerIndent: kVxItemDividerIndent - 8,
+          children: [
+            VxSettingsRow(
+              icon:
+                  fromAccount?.icon.iconData ??
+                  Icons.account_balance_wallet_rounded,
+              color: fromAccount?.color ?? c.textTertiary,
+              label: 'Desde',
+              value: fromAccount?.name ?? 'Origen',
+              onTap: () => _pickAccount(isFrom: true),
+            ),
+            VxSettingsRow(
+              icon:
+                  toAccount?.icon.iconData ??
+                  Icons.account_balance_wallet_rounded,
+              color: toAccount?.color ?? c.textTertiary,
+              label: 'Hacia',
+              value: toAccount?.name ?? 'Destino',
+              onTap: () => _pickAccount(isFrom: false),
+            ),
+          ],
+        ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            onPressed: _swap,
+            icon: Icon(
+              Icons.swap_vert_rounded,
+              size: 18,
+              color: c.textSecondary,
+            ),
+            label: Text(
+              'Intercambiar',
+              style: AppTypography.labelM.copyWith(color: c.textSecondary),
             ),
           ),
-          Row(
-            children: [
-              Container(
-                width: 36, height: 36,
-                decoration: BoxDecoration(
-                  color: AppColors.catTransport.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: const Icon(Icons.compare_arrows_rounded,
-                    size: 18, color: AppColors.catTransport),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Text('Transferencia',
-                  style: AppTypography.headingS.copyWith(color: c.textPrimary)),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.xl),
-          Container(
-            decoration: BoxDecoration(
-              color: c.glass,
-              borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-              border: Border.all(color: c.glassBorder, width: 0.5),
-            ),
-            child: TextField(
-              controller: _amountCtrl,
-              autofocus: true,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              textAlign: TextAlign.center,
-              style: AppTypography.headingM
-                  .copyWith(color: AppColors.catTransport, fontSize: 28),
-              decoration: InputDecoration(
-                hintText: '${currency}0.00',
-                hintStyle: AppTypography.headingM.copyWith(
-                    color: c.textTertiary, fontSize: 28),
-                border: InputBorder.none,
-                contentPadding:
-                    const EdgeInsets.symmetric(vertical: AppSpacing.lg),
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          Row(
-            children: [
-              Expanded(
-                child: GestureDetector(
-                  onTap: () => _pickAccount(isFrom: true),
-                  child: _TransferAccountChip(
-                    label: fromAccount?.name ?? 'Origen',
-                    color: fromAccount?.color ?? c.textTertiary,
-                    icon: fromAccount?.icon.iconData ??
-                        Icons.account_balance_wallet_rounded,
-                  ),
-                ),
-              ),
-              Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                child: Icon(Icons.arrow_forward_rounded,
-                    size: 18, color: c.textTertiary),
-              ),
-              Expanded(
-                child: GestureDetector(
-                  onTap: () => _pickAccount(isFrom: false),
-                  child: _TransferAccountChip(
-                    label: toAccount?.name ?? 'Destino',
-                    color: toAccount?.color ?? c.textTertiary,
-                    icon: toAccount?.icon.iconData ??
-                        Icons.account_balance_wallet_rounded,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.xl),
-          GestureDetector(
-            onTap: _confirm,
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
-              decoration: BoxDecoration(
-                color: AppColors.catTransport,
-                borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.catTransport.withValues(alpha: 0.30),
-                    blurRadius: 16,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Text('Confirmar transferencia',
-                  textAlign: TextAlign.center,
-                  style: AppTypography.labelL.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                  )),
-            ),
-          ),
-        ],
-      )),
-    );
-  }
-}
-
-class _TransferAccountChip extends StatelessWidget {
-  const _TransferAccountChip(
-      {required this.label, required this.color, required this.icon});
-  final String label;
-  final Color color;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md, vertical: AppSpacing.md),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-        border: Border.all(color: color.withValues(alpha: 0.30), width: 1),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, size: 15, color: color),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(label,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.labelM.copyWith(
-                    color: color, fontWeight: FontWeight.w600)),
-          ),
-          const SizedBox(width: 4),
-          Icon(Icons.expand_more_rounded,
-              size: 14, color: color.withValues(alpha: 0.7)),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -1620,10 +1346,15 @@ class _SavingsExplainerSheet extends StatelessWidget {
       decoration: BoxDecoration(
         color: c.card,
         borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(AppSpacing.cardRadiusL)),
+          top: Radius.circular(AppSpacing.cardRadiusL),
+        ),
       ),
       padding: const EdgeInsets.fromLTRB(
-          AppSpacing.xxl, AppSpacing.md, AppSpacing.xxl, AppSpacing.xxxl),
+        AppSpacing.xxl,
+        AppSpacing.md,
+        AppSpacing.xxl,
+        AppSpacing.xxxl,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1644,16 +1375,7 @@ class _SavingsExplainerSheet extends StatelessWidget {
           // Icon + title
           Row(
             children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: savingsColor.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Icon(Icons.savings_outlined,
-                    size: 24, color: savingsColor),
-              ),
+              VxGlyph(Icons.savings_outlined, color: savingsColor, size: 48),
               const SizedBox(width: AppSpacing.lg),
               Expanded(
                 child: Text(
@@ -1669,7 +1391,10 @@ class _SavingsExplainerSheet extends StatelessWidget {
           Text(
             'Lo más importante para una buena gestión de finanzas es el ahorro. '
             'Hemos creado una cuenta especialmente para ello.',
-            style: AppTypography.bodyM.copyWith(color: c.textSecondary, height: 1.55),
+            style: AppTypography.bodyM.copyWith(
+              color: c.textSecondary,
+              height: 1.55,
+            ),
           ),
           const SizedBox(height: AppSpacing.lg),
 
@@ -1680,7 +1405,9 @@ class _SavingsExplainerSheet extends StatelessWidget {
               color: savingsColor.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
               border: Border.all(
-                  color: savingsColor.withValues(alpha: 0.22), width: 0.5),
+                color: savingsColor.withValues(alpha: 0.22),
+                width: 0.5,
+              ),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1693,7 +1420,9 @@ class _SavingsExplainerSheet extends StatelessWidget {
                     'con un corte, una cartera, una lata —cualquier recipiente '
                     'donde puedas guardar monedas y billetes. Ponle "Ahorro" con plumón.',
                     style: AppTypography.bodyM.copyWith(
-                        color: c.textSecondary, height: 1.55),
+                      color: c.textSecondary,
+                      height: 1.55,
+                    ),
                   ),
                 ),
               ],
@@ -1705,7 +1434,10 @@ class _SavingsExplainerSheet extends StatelessWidget {
             'Cada vez que metas dinero en ese recipiente, regístralo en esta cuenta. '
             'Vexa usará ese dato para darte predicciones del mes y mostrarte '
             'información financiera más precisa.',
-            style: AppTypography.bodyM.copyWith(color: c.textSecondary, height: 1.55),
+            style: AppTypography.bodyM.copyWith(
+              color: c.textSecondary,
+              height: 1.55,
+            ),
           ),
           const SizedBox(height: AppSpacing.xxl),
 
@@ -1720,7 +1452,8 @@ class _SavingsExplainerSheet extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                    colors: [Color(0xFF7C5CFC), Color(0xFF5A3FD4)]),
+                  colors: [Color(0xFF7C5CFC), Color(0xFF5A3FD4)],
+                ),
                 borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
                 boxShadow: [
                   BoxShadow(

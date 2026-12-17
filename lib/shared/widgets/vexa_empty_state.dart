@@ -89,7 +89,7 @@ class _VexaEmptyStateState extends State<VexaEmptyState>
                     height: 72,
                     decoration: BoxDecoration(
                       color: color.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(AppRadii.xl),
                       border: Border.all(
                         color: color.withValues(alpha: 0.14),
                         width: 0.5,

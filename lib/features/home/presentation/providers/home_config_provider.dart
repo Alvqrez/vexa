@@ -14,8 +14,12 @@ class HomeConfigNotifier extends StateNotifier<HomeConfig> {
     final raw = await LocalPrefsService.getString(_key);
     if (raw != null) {
       try {
-        state = HomeConfig.fromJson(
-            jsonDecode(raw) as Map<String, dynamic>);
+        final json = jsonDecode(raw) as Map<String, dynamic>;
+        state = HomeConfig.fromJson(json);
+        // Persist a migrated config so the migration runs once.
+        if (((json['v'] as num?)?.toInt() ?? 1) < HomeConfig.version) {
+          await _save();
+        }
       } catch (_) {}
     }
   }
@@ -43,5 +47,5 @@ class HomeConfigNotifier extends StateNotifier<HomeConfig> {
 
 final homeConfigProvider =
     StateNotifierProvider<HomeConfigNotifier, HomeConfig>(
-  (_) => HomeConfigNotifier(),
-);
+      (_) => HomeConfigNotifier(),
+    );

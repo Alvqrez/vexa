@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import '../../../../core/data/local_prefs_service.dart';
+import '../../../../core/money/cash_money.dart';
 
 class TransferRecord {
   const TransferRecord({
@@ -20,13 +21,16 @@ class TransferRecord {
   final String? note;
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'fromAccountId': fromAccountId,
-        'toAccountId': toAccountId,
-        'amount': amount,
-        'date': date.toIso8601String(),
-        if (note != null) 'note': note,
-      };
+    'id': id,
+    'fromAccountId': fromAccountId,
+    'toAccountId': toAccountId,
+    'amount': amount,
+    // Source of truth since money migration v1; 'amount' kept for
+    // older app versions.
+    'amountCents': toCents(amount),
+    'date': date.toIso8601String(),
+    if (note != null) 'note': note,
+  };
 
   factory TransferRecord.fromJson(Map<String, dynamic> j) {
     final amountValue = j['amount'];
@@ -38,6 +42,10 @@ class TransferRecord {
     } else if (amountValue is String) {
       amount = double.tryParse(amountValue) ?? 0.0;
     }
+    final centsValue = j['amountCents'];
+    amount = centsValue is int
+        ? fromCents(centsValue)
+        : fromCents(toCentsLenient(amount));
 
     DateTime date = DateTime.now();
     if (dateValue is String) {
@@ -66,11 +74,15 @@ class TransferRecord {
     try {
       final decoded = jsonDecode(raw);
       if (decoded is! List<dynamic>) {
-        debugPrint('TransferRecord.loadAll: expected List, got ${decoded.runtimeType}');
+        debugPrint(
+          'TransferRecord.loadAll: expected List, got ${decoded.runtimeType}',
+        );
         return [];
       }
       return decoded
-          .map((e) => TransferRecord.fromJson(e is Map<String, dynamic> ? e : {}))
+          .map(
+            (e) => TransferRecord.fromJson(e is Map<String, dynamic> ? e : {}),
+          )
           .toList();
     } catch (e, st) {
       debugPrint('TransferRecord.loadAll error: $e\n$st');

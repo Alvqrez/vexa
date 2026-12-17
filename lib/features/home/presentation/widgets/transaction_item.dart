@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:vexa_finance/core/utils/haptics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/vexa_colors_ext.dart';
 import '../../../../core/constants/app_spacing.dart';
 import '../../../../core/providers/settings_provider.dart';
+import '../../../../shared/design_system/vx_components.dart';
+import '../../../../shared/design_system/vx_forms.dart';
 import '../../domain/models/transaction.dart';
 import '../pages/transaction_detail_page.dart';
 import '../pages/add_transaction_page.dart';
@@ -25,6 +28,7 @@ class TransactionItem extends ConsumerStatefulWidget {
     this.selectionMode = false,
     this.onSelectToggle,
     this.selectionRadius,
+    this.showDate = true,
   });
 
   final Transaction transaction;
@@ -33,9 +37,14 @@ class TransactionItem extends ConsumerStatefulWidget {
   final bool isSelected;
   final bool selectionMode;
   final VoidCallback? onSelectToggle;
+
   /// Dynamic corner radius for the selection highlight.
   /// Passed by the parent so adjacent selected items form one merged rect.
   final BorderRadius? selectionRadius;
+
+  /// Off inside day groups, where the header already says the day; the row
+  /// then shows the time.
+  final bool showDate;
 
   @override
   ConsumerState<TransactionItem> createState() => _TransactionItemState();
@@ -64,14 +73,18 @@ class _TransactionItemState extends ConsumerState<TransactionItem>
     // Single smooth pulse: fast in, brief hold, slow out.
     _flashOpacity = TweenSequence<double>([
       TweenSequenceItem(
-        tween: Tween(begin: 0.0, end: 0.11)
-            .chain(CurveTween(curve: Curves.easeOut)),
+        tween: Tween(
+          begin: 0.0,
+          end: 0.11,
+        ).chain(CurveTween(curve: Curves.easeOut)),
         weight: 25,
       ),
       TweenSequenceItem(tween: ConstantTween(0.11), weight: 20),
       TweenSequenceItem(
-        tween: Tween(begin: 0.11, end: 0.0)
-            .chain(CurveTween(curve: Curves.easeIn)),
+        tween: Tween(
+          begin: 0.11,
+          end: 0.0,
+        ).chain(CurveTween(curve: Curves.easeIn)),
         weight: 55,
       ),
     ]).animate(_flash);
@@ -96,8 +109,8 @@ class _TransactionItemState extends ConsumerState<TransactionItem>
     if (_flash.isAnimating) return;
     final current = ref.read(newTransactionIdsProvider);
     if (current.contains(widget.transaction.id)) {
-      ref.read(newTransactionIdsProvider.notifier).state =
-          {...current}..remove(widget.transaction.id);
+      ref.read(newTransactionIdsProvider.notifier).state = {...current}
+        ..remove(widget.transaction.id);
     }
     _flash.forward(from: 0);
   }
@@ -117,8 +130,7 @@ class _TransactionItemState extends ConsumerState<TransactionItem>
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) =>
-          AddTransactionSheet(existing: widget.transaction),
+      builder: (_) => AddTransactionSheet(existing: widget.transaction),
     );
   }
 
@@ -165,11 +177,12 @@ class _TransactionItemState extends ConsumerState<TransactionItem>
 
   void _openNote() {
     Haptics.selectionClick();
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _NoteSheet(note: widget.transaction.note!),
+    showVxSheet(
+      context,
+      (_) => _NoteSheet(
+        note: widget.transaction.note!,
+        title: widget.transaction.merchant,
+      ),
     );
   }
 
@@ -184,8 +197,10 @@ class _TransactionItemState extends ConsumerState<TransactionItem>
     final t = widget.transaction;
     final cats = ref.watch(walletCategoriesProvider);
     final cat = resolveCategory(t.category, cats);
-    final sub =
-        resolveSubcategory(t.subcategoryId, ref.watch(subcategoriesProvider));
+    final sub = resolveSubcategory(
+      t.subcategoryId,
+      ref.watch(subcategoriesProvider),
+    );
     final isIncome = t.isIncome;
     final currency = ref.watch(currencySymbolProvider);
     final hideAmounts = ref.watch(hideAmountsProvider);
@@ -220,33 +235,25 @@ class _TransactionItemState extends ConsumerState<TransactionItem>
                   : AppColors.emerald.withValues(alpha: _flashOpacity.value),
               borderRadius: widget.isSelected
                   ? (widget.selectionRadius ??
-                      BorderRadius.circular(AppSpacing.cardRadius.toDouble()))
+                        BorderRadius.circular(AppSpacing.cardRadius.toDouble()))
                   : null,
             ),
             child: child,
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: AppSpacing.md,
+              horizontal: AppSpacing.lg,
+              vertical: 12,
             ),
             child: Row(
               children: [
                 // Hero: icon expands into the detail page
                 Hero(
                   tag: 'txn_icon_${t.id}',
-                  child: Container(
-                    width: 46,
-                    height: 46,
-                    decoration: BoxDecoration(
-                      color: cat.surface,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Icon(
-                      sub?.icon ?? cat.icon,
-                      color: sub?.effectiveColor(cat.color) ?? cat.color,
-                      size: 20,
-                    ),
+                  child: VxGlyph(
+                    sub?.icon ?? cat.icon,
+                    color: sub?.effectiveColor(cat.color) ?? cat.color,
+                    size: 42,
                   ),
                 ),
                 const SizedBox(width: AppSpacing.md),
@@ -264,130 +271,83 @@ class _TransactionItemState extends ConsumerState<TransactionItem>
                         overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 3),
-                      Row(
-                        children: [
-                          if (sub != null) ...[
-                            Flexible(
-                              child: Text(
-                                sub.name,
-                                style: AppTypography.labelS.copyWith(
-                                  color: sub.effectiveColor(cat.color),
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Container(
-                              width: 3, height: 3,
-                              decoration: BoxDecoration(
-                                color: c.textTertiary,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                          ],
-                          if (account != null) ...[
-                            Text(
-                              account.name,
-                              style: AppTypography.labelS.copyWith(
-                                color: account.color,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Container(
-                              width: 3, height: 3,
-                              decoration: BoxDecoration(
-                                color: c.textTertiary,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                          ],
-                          Text(_relativeDate(t.date),
-                              style: AppTypography.labelS
-                                  .copyWith(color: c.textTertiary)),
-                        ],
+                      Text(
+                        [
+                          sub?.name ?? cat.name,
+                          if (account != null) account.name,
+                          widget.showDate
+                              ? _relativeDate(t.date)
+                              : DateFormat('HH:mm').format(t.date),
+                        ].join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.labelS.copyWith(
+                          color: c.textTertiary,
+                        ),
                       ),
                       if (t.tags.isNotEmpty) ...[
                         const SizedBox(height: 4),
                         Wrap(
                           spacing: 4,
-                          children: t.tags.take(3).map((tag) => Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 1),
-                            decoration: BoxDecoration(
-                              color: c.glassMedium,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(tag,
-                                style: AppTypography.labelS.copyWith(
-                                    color: c.textTertiary,
-                                    fontSize: 9)),
-                          )).toList(),
+                          children: t.tags
+                              .take(3)
+                              .map(
+                                (tag) => Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 1,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: c.glassMedium,
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Text(
+                                    tag,
+                                    style: AppTypography.labelS.copyWith(
+                                      color: c.textTertiary,
+                                      fontSize: 9,
+                                    ),
+                                  ),
+                                ),
+                              )
+                              .toList(),
                         ),
                       ],
                     ],
                   ),
                 ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (hasNote)
-                          GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () {
-                              Haptics.selectionClick();
-                              _openNote();
-                            },
-                            child: Padding(
-                              padding: const EdgeInsets.only(right: 5),
-                              child: Icon(
-                                Icons.notes_rounded,
-                                size: 13,
-                                color: c.textTertiary,
-                              ),
-                            ),
-                          ),
-                        Text(
-                          hideAmounts
-                              ? '${isIncome ? '+' : '-'}$currency••••'
-                              : t.formattedWith(currency),
-                          style: AppTypography.labelL.copyWith(
-                            color: isIncome
-                                ? AppColors.positive
-                                : c.textPrimary,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 14,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: isIncome
-                            ? AppColors.positiveSurface
-                            : c.card,
-                        borderRadius:
-                            BorderRadius.circular(AppSpacing.pillRadius),
-                      ),
-                      child: Text(
-                        isIncome ? 'Entrada' : 'Salida',
-                        style: AppTypography.labelS.copyWith(
-                          color: isIncome
-                              ? AppColors.positive
-                              : c.textTertiary,
-                          fontSize: 10,
-                        ),
+                const SizedBox(width: AppSpacing.sm),
+                if (hasNote)
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      Haptics.selectionClick();
+                      _openNote();
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: Icon(
+                        Icons.notes_rounded,
+                        size: 14,
+                        color: c.textTertiary,
                       ),
                     ),
-                  ],
+                  ),
+                Text(
+                  maskMoney(
+                    hideAmounts,
+                    formatAmount(
+                      isIncome ? t.amount : -t.amount,
+                      symbol: currency,
+                      signed: true,
+                    ),
+                  ),
+                  style: AppTypography.labelL.copyWith(
+                    color: isIncome ? AppColors.positive : c.textPrimary,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 15,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
               ],
             ),
@@ -432,8 +392,19 @@ class _TransactionItemState extends ConsumerState<TransactionItem>
   }
 
   static const _relMonths = [
-    '', 'ene', 'feb', 'mar', 'abr', 'may', 'jun',
-    'jul', 'ago', 'sep', 'oct', 'nov', 'dic',
+    '',
+    'ene',
+    'feb',
+    'mar',
+    'abr',
+    'may',
+    'jun',
+    'jul',
+    'ago',
+    'sep',
+    'oct',
+    'nov',
+    'dic',
   ];
 
   String _relativeDate(DateTime date) {
@@ -451,74 +422,29 @@ class _TransactionItemState extends ConsumerState<TransactionItem>
 // ── Note sheet ────────────────────────────────────────────────────────────────
 
 class _NoteSheet extends StatelessWidget {
-  const _NoteSheet({required this.note});
+  const _NoteSheet({required this.note, required this.title});
   final String note;
+  final String title;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Container(
-      margin: const EdgeInsets.fromLTRB(12, 0, 12, 32),
-      decoration: BoxDecoration(
-        color: c.cardElevated,
-        borderRadius: BorderRadius.circular(AppSpacing.cardRadiusL),
-        border: Border.all(color: c.glassBorderStrong, width: 0.5),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Drag handle
-          Center(
-            child: Container(
-              width: 36,
-              height: 4,
-              margin: const EdgeInsets.only(
-                  top: AppSpacing.md, bottom: AppSpacing.lg),
-              decoration: BoxDecoration(
-                color: c.textTertiary.withValues(alpha: 0.4),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
+    return VxFormSheet(
+      title: 'Nota',
+      subtitle: title,
+      children: [
+        const SizedBox(height: AppSpacing.sm),
+        VxGlass(
+          role: VxGlassRole.card,
+          radius: AppRadii.lg,
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: SelectableText(
+            note,
+            style: AppTypography.bodyL.copyWith(color: c.textPrimary),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              0,
-              AppSpacing.lg,
-              AppSpacing.xl,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      Icons.notes_rounded,
-                      size: 15,
-                      color: c.textTertiary,
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Text(
-                      'Nota',
-                      style: AppTypography.labelM.copyWith(
-                        color: c.textTertiary,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Text(
-                  note,
-                  style: AppTypography.bodyM.copyWith(
-                    color: c.textPrimary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+      ],
     );
   }
 }
@@ -551,32 +477,26 @@ class _SwipeBg extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: isLeft
             ? [
-                Container(
-                  width: 36, height: 36,
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.20),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(icon, size: 16, color: color),
-                ),
+                VxGlyph(icon, color: color, size: 36),
                 const SizedBox(width: 8),
-                Text(label,
-                    style: AppTypography.labelM
-                        .copyWith(color: color, fontWeight: FontWeight.w600)),
+                Text(
+                  label,
+                  style: AppTypography.labelM.copyWith(
+                    color: color,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ]
             : [
-                Text(label,
-                    style: AppTypography.labelM
-                        .copyWith(color: color, fontWeight: FontWeight.w600)),
-                const SizedBox(width: 8),
-                Container(
-                  width: 36, height: 36,
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.20),
-                    borderRadius: BorderRadius.circular(10),
+                Text(
+                  label,
+                  style: AppTypography.labelM.copyWith(
+                    color: color,
+                    fontWeight: FontWeight.w600,
                   ),
-                  child: Icon(icon, size: 16, color: color),
                 ),
+                const SizedBox(width: 8),
+                VxGlyph(icon, color: color, size: 36),
               ],
       ),
     );

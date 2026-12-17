@@ -231,7 +231,7 @@ class _ChipIcon extends StatelessWidget {
       width: 36,
       height: 28,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(5),
+        borderRadius: BorderRadius.circular(AppRadii.xs),
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,

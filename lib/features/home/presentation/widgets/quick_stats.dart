@@ -6,6 +6,7 @@ import '../../../../core/theme/vexa_colors_ext.dart';
 import '../../../../core/constants/app_spacing.dart';
 import '../../../../core/providers/settings_provider.dart';
 import '../providers/home_provider.dart';
+import '../../../../shared/design_system/vx_components.dart';
 
 class QuickStats extends ConsumerWidget {
   const QuickStats({super.key});
@@ -83,37 +84,16 @@ class _StatTile extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppSpacing.cardRadius + 2.5),
         color: c.glass,
-        border: Border.all(
-          color: c.glassBorder,
-          width: 0.5,
-        ),
+        border: Border.all(color: c.glassBorder, width: 0.5),
       ),
       // Inner core
-      child: Container(
+      child: VxGlass(
+        radius: AppSpacing.cardRadius,
         padding: const EdgeInsets.all(AppSpacing.md),
-        decoration: BoxDecoration(
-          color: c.card,
-          borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.18),
-              blurRadius: 16,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                color: surface,
-                borderRadius: BorderRadius.circular(9),
-              ),
-              child: Icon(icon, size: 15, color: color),
-            ),
+            VxGlyph(icon, color: color, size: 32),
             const SizedBox(height: AppSpacing.md),
             Text(
               value,
@@ -125,9 +105,7 @@ class _StatTile extends StatelessWidget {
             const SizedBox(height: 2),
             Text(
               label,
-              style: AppTypography.labelS.copyWith(
-                color: c.textTertiary,
-              ),
+              style: AppTypography.labelS.copyWith(color: c.textTertiary),
             ),
           ],
         ),

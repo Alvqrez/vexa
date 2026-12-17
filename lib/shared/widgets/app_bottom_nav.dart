@@ -1,35 +1,57 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:vexa_finance/core/utils/haptics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:vexa_finance/core/utils/haptics.dart';
+
+import '../../core/constants/app_curves.dart';
+import '../../core/constants/app_spacing.dart';
+import '../../core/providers/settings_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/theme/vexa_colors_ext.dart';
-import '../../core/constants/app_spacing.dart';
-import '../../core/providers/settings_provider.dart';
 import '../../features/home/presentation/providers/home_provider.dart';
-
-// ── Nav item descriptor ───────────────────────────────────────────────────────
-
-enum _NavTabType { home, wallet, coach, budget, goals }
+import '../design_system/vx_glass.dart';
+import '../navigation/app_tabs.dart';
 
 class _NavItem {
-  const _NavItem({required this.type, required this.label});
-  final _NavTabType type;
+  const _NavItem(this.tab, this.label, this.icon, this.activeIcon);
+  final int tab;
   final String label;
+  final IconData icon;
+  final IconData activeIcon;
 }
 
-// ── Main nav bar ──────────────────────────────────────────────────────────────
-
+/// Floating liquid-glass tab capsule (iOS 26 style). A glass bubble slides
+/// under the active tab with a spring; the active icon takes the accent.
+/// The quick-add circle is a separate widget placed beside it by the shell.
 class AppBottomNav extends ConsumerWidget {
   const AppBottomNav({super.key});
 
   static const _items = [
-    _NavItem(type: _NavTabType.home, label: 'Inicio'),
-    _NavItem(type: _NavTabType.wallet, label: 'Cartera'),
-    _NavItem(type: _NavTabType.coach, label: 'Vexa Coach'),
-    _NavItem(type: _NavTabType.budget, label: 'Presupuesto'),
-    _NavItem(type: _NavTabType.goals, label: 'Metas'),
+    _NavItem(AppTab.home, 'Inicio', Icons.home_outlined, Icons.home_rounded),
+    _NavItem(
+      AppTab.wallet,
+      'Cuentas',
+      Icons.credit_card_outlined,
+      Icons.credit_card_rounded,
+    ),
+    _NavItem(
+      AppTab.investments,
+      'Invertir',
+      Icons.show_chart_rounded,
+      Icons.show_chart_rounded,
+    ),
+    _NavItem(
+      AppTab.plan,
+      'Plan',
+      Icons.donut_large_outlined,
+      Icons.donut_large_rounded,
+    ),
+    _NavItem(
+      AppTab.coach,
+      'Coach',
+      Icons.auto_awesome_outlined,
+      Icons.auto_awesome_rounded,
+    ),
   ];
 
   @override
@@ -37,378 +59,130 @@ class AppBottomNav extends ConsumerWidget {
     final c = context.colors;
     final selected = ref.watch(selectedNavIndexProvider);
     final animated = ref.watch(animationsEnabledProvider);
+    final index = _items.indexWhere((i) => i.tab == selected).clamp(0, 4);
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.screenPadding,
-        0,
-        AppSpacing.screenPadding,
-        AppSpacing.bottomNavBottomPadding,
-      ),
-      child: Container(
+    return VxGlass(
+      role: VxGlassRole.chrome,
+      radius: AppSpacing.bottomNavHeight / 2,
+      strength: 1.55,
+      child: SizedBox(
         height: AppSpacing.bottomNavHeight,
-        decoration: BoxDecoration(
-          color: c.cardElevated,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(
-            color: c.glassBorderStrong,
-            width: 0.5,
+        child: Padding(
+          padding: const EdgeInsets.all(4),
+          child: Stack(
+            children: [
+              // Sliding glass bubble under the active tab.
+              AnimatedAlign(
+                duration: animated
+                    ? const Duration(milliseconds: 460)
+                    : Duration.zero,
+                curve: AppCurves.spring,
+                alignment: Alignment(-1 + 2 * index / (_items.length - 1), 0),
+                child: FractionallySizedBox(
+                  widthFactor: 1 / _items.length,
+                  heightFactor: 1,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(28),
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [c.ink(0.20), c.ink(0.07)],
+                      ),
+                      border: Border(
+                        top: BorderSide(color: c.ink(0.35), width: 0.8),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Row(
+                children: [
+                  for (final item in _items)
+                    Expanded(
+                      child: _NavButton(
+                        item: item,
+                        active: item.tab == selected,
+                        animated: animated,
+                        onTap: () {
+                          if (item.tab == selected) return;
+                          Haptics.selectionClick();
+                          ref.read(selectedNavIndexProvider.notifier).state =
+                              item.tab;
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ],
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.30),
-              blurRadius: 16,
-              offset: const Offset(0, -4),
-            ),
-          ],
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: List.generate(_items.length, (i) {
-            return _NavButton(
-              item: _items[i],
-              isActive: i == selected,
-              animated: animated,
-              onTap: () {
-                ref.read(selectedNavIndexProvider.notifier).state = i;
-              },
-            );
-          }),
         ),
       ),
     );
   }
 }
 
-// ── Nav button with per-tab animations ────────────────────────────────────────
-
-class _NavButton extends ConsumerStatefulWidget {
+class _NavButton extends StatelessWidget {
   const _NavButton({
     required this.item,
-    required this.isActive,
+    required this.active,
     required this.animated,
     required this.onTap,
   });
 
   final _NavItem item;
-  final bool isActive;
+  final bool active;
   final bool animated;
   final VoidCallback onTap;
 
   @override
-  ConsumerState<_NavButton> createState() => _NavButtonState();
-}
-
-class _NavButtonState extends ConsumerState<_NavButton>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl;
-
-  // Shared animations
-  late final Animation<double> _scale;
-
-  // Tab-specific animations
-  late final Animation<double> _rotate;      // wallet + settings
-  late final Animation<double> _barHeight;   // analysis bars pulse
-  late final Animation<double> _arcProgress; // budget arc fill
-
-  bool _prevActive = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 340),
-    );
-
-    // Scale: smooth lift → settle (all tabs)
-    _scale = TweenSequence<double>([
-      TweenSequenceItem(
-          tween: Tween(begin: 1.0, end: 1.12)
-              .chain(CurveTween(curve: Curves.easeOut)),
-          weight: 45),
-      TweenSequenceItem(
-          tween: Tween(begin: 1.12, end: 1.0)
-              .chain(CurveTween(curve: Curves.easeInOut)),
-          weight: 55),
-    ]).animate(_ctrl);
-
-    // Vertical lift for wallet + goals (Y offset in logical pixels)
-    _rotate = TweenSequence<double>([
-      TweenSequenceItem(
-          tween: Tween(begin: 0.0, end: -4.0)
-              .chain(CurveTween(curve: Curves.easeOut)),
-          weight: 40),
-      TweenSequenceItem(
-          tween: Tween(begin: -4.0, end: 0.0)
-              .chain(CurveTween(curve: Curves.easeInOut)),
-          weight: 60),
-    ]).animate(_ctrl);
-
-    // Bar scale for analysis: subtle grow → settle
-    _barHeight = TweenSequence<double>([
-      TweenSequenceItem(
-          tween: Tween(begin: 1.0, end: 1.22)
-              .chain(CurveTween(curve: Curves.easeOut)),
-          weight: 38),
-      TweenSequenceItem(
-          tween: Tween(begin: 1.22, end: 1.0)
-              .chain(CurveTween(curve: Curves.easeInOut)),
-          weight: 62),
-    ]).animate(_ctrl);
-
-    // Arc progress for budget: 0 → 1 → 0
-    _arcProgress = TweenSequence<double>([
-      TweenSequenceItem(
-          tween: Tween(begin: 0.0, end: 1.0)
-              .chain(CurveTween(curve: Curves.easeOut)),
-          weight: 50),
-      TweenSequenceItem(
-          tween: Tween(begin: 1.0, end: 0.0)
-              .chain(CurveTween(curve: Curves.easeIn)),
-          weight: 50),
-    ]).animate(_ctrl);
-  }
-
-  @override
-  void didUpdateWidget(_NavButton old) {
-    super.didUpdateWidget(old);
-    if (widget.isActive && !_prevActive && widget.animated) {
-      _ctrl
-        ..reset()
-        ..forward();
-    }
-    _prevActive = widget.isActive;
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () {
-        Haptics.selectionClick();
-        widget.onTap();
-      },
-      behavior: HitTestBehavior.opaque,
-      child: SizedBox(
-        width: 58,
+    final c = context.colors;
+    final duration = animated
+        ? const Duration(milliseconds: 220)
+        : Duration.zero;
+
+    return Semantics(
+      button: true,
+      selected: active,
+      label: item.label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            AnimatedBuilder(
-              animation: _ctrl,
-              builder: (_, child) {
-                final s = widget.animated ? _scale.value : 1.0;
-                return Transform.scale(
-                  scale: s,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOutCubic,
-                    padding: const EdgeInsets.all(7),
-                    decoration: BoxDecoration(
-                      color: widget.isActive
-                          ? AppColors.emeraldSurface
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: _buildIcon(),
-                  ),
-                );
-              },
+            AnimatedScale(
+              scale: active ? 1.0 : 0.92,
+              duration: duration,
+              curve: AppCurves.pop,
+              child: Icon(
+                active ? item.activeIcon : item.icon,
+                size: 22,
+                color: active ? AppColors.accent : c.ink(0.74),
+              ),
             ),
             const SizedBox(height: 3),
             AnimatedDefaultTextStyle(
-              duration: const Duration(milliseconds: 200),
+              duration: duration,
               style: AppTypography.labelS.copyWith(
-                color: widget.isActive
-                    ? AppColors.emerald
-                    : context.colors.textTertiary,
-                fontWeight: widget.isActive
-                    ? FontWeight.w600
-                    : FontWeight.w400,
-                fontSize: 9,
+                fontSize: 10.5,
+                height: 1.1,
+                letterSpacing: 0,
+                color: active ? c.textPrimary : c.ink(0.74),
+                fontWeight: active ? FontWeight.w600 : FontWeight.w500,
               ),
-              child: Text(widget.item.label),
+              child: Text(
+                item.label,
+                maxLines: 1,
+                overflow: TextOverflow.fade,
+                softWrap: false,
+              ),
             ),
           ],
         ),
       ),
-    );
-  }
-
-  Widget _buildIcon() {
-    final color =
-        widget.isActive ? AppColors.emerald : context.colors.textTertiary;
-
-    return switch (widget.item.type) {
-      _NavTabType.home => _HomeIcon(color: color, ctrl: _ctrl, animated: widget.animated),
-      _NavTabType.wallet => _WalletIcon(color: color, rotate: _rotate, animated: widget.animated),
-      _NavTabType.coach => _CoachIcon(color: color, pulse: _barHeight, animated: widget.animated),
-      _NavTabType.budget => _BudgetCircleIcon(color: color, arcProgress: _arcProgress, animated: widget.animated),
-      _NavTabType.goals => _GoalsIcon(color: color, lift: _rotate, animated: widget.animated),
-    };
-  }
-}
-
-// ── Home icon — scale pulse ───────────────────────────────────────────────────
-
-class _HomeIcon extends StatelessWidget {
-  const _HomeIcon(
-      {required this.color, required this.ctrl, required this.animated});
-  final Color color;
-  final AnimationController ctrl;
-  final bool animated;
-
-  @override
-  Widget build(BuildContext context) {
-    return Icon(Icons.grid_view_rounded, size: 22, color: color);
-  }
-}
-
-// ── Wallet icon — rocking open ────────────────────────────────────────────────
-
-class _WalletIcon extends StatelessWidget {
-  const _WalletIcon(
-      {required this.color,
-      required this.rotate,
-      required this.animated});
-  final Color color;
-  final Animation<double> rotate;
-  final bool animated;
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: rotate,
-      builder: (_, child) => Transform.translate(
-        offset: Offset(0, animated ? rotate.value : 0),
-        child: child,
-      ),
-      child: Icon(Icons.account_balance_wallet_rounded, size: 22, color: color),
-    );
-  }
-}
-
-// ── Coach icon — sparkle with subtle scale pulse ──────────────────────────────
-
-class _CoachIcon extends StatelessWidget {
-  const _CoachIcon(
-      {required this.color, required this.pulse, required this.animated});
-  final Color color;
-  final Animation<double> pulse;
-  final bool animated;
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: pulse,
-      builder: (_, child) => Transform.scale(
-        scale: animated ? pulse.value : 1.0,
-        child: child,
-      ),
-      child: Icon(Icons.auto_awesome_rounded, size: 22, color: color),
-    );
-  }
-}
-
-// ── Budget arc icon — arc sweeps around ──────────────────────────────────────
-
-class _BudgetCircleIcon extends StatelessWidget {
-  const _BudgetCircleIcon(
-      {required this.color,
-      required this.arcProgress,
-      required this.animated});
-  final Color color;
-  final Animation<double> arcProgress;
-  final bool animated;
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: arcProgress,
-      builder: (_, child) => SizedBox(
-        width: 22,
-        height: 22,
-        child: CustomPaint(
-          painter: _ArcIconPainter(
-            color: color,
-            progress: animated ? arcProgress.value : 0,
-          ),
-          child: Center(
-            child: Icon(Icons.pie_chart_rounded, size: 11, color: color),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ArcIconPainter extends CustomPainter {
-  const _ArcIconPainter({required this.color, required this.progress});
-  final Color color;
-  final double progress;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.width / 2 - 1;
-
-    // Track
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius),
-      -math.pi / 2,
-      math.pi * 2,
-      false,
-      Paint()
-        ..color = color.withValues(alpha: 0.15)
-        ..strokeWidth = 2
-        ..style = PaintingStyle.stroke,
-    );
-
-    if (progress <= 0) return;
-
-    // Fill arc
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius),
-      -math.pi / 2,
-      math.pi * 2 * progress,
-      false,
-      Paint()
-        ..color = color
-        ..strokeWidth = 2
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_ArcIconPainter old) =>
-      old.progress != progress || old.color != color;
-}
-
-// ── Goals icon — flag with vertical lift ─────────────────────────────────────
-
-class _GoalsIcon extends StatelessWidget {
-  const _GoalsIcon(
-      {required this.color, required this.lift, required this.animated});
-  final Color color;
-  final Animation<double> lift;
-  final bool animated;
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: lift,
-      builder: (_, child) => Transform.translate(
-        offset: Offset(0, animated ? lift.value : 0),
-        child: child,
-      ),
-      child: Icon(Icons.flag_rounded, size: 22, color: color),
     );
   }
 }

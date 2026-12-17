@@ -26,11 +26,11 @@ class Streak {
   }
 
   static Streak get initial => Streak(
-        currentStreak: 0,
-        longestStreak: 0,
-        lastActiveDate: DateTime(2000),
-        lastTransactionDate: DateTime(2000),
-      );
+    currentStreak: 0,
+    longestStreak: 0,
+    lastActiveDate: DateTime(2000),
+    lastTransactionDate: DateTime(2000),
+  );
 
   Streak copyWith({
     int? currentStreak,

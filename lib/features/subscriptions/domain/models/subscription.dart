@@ -1,38 +1,39 @@
 import 'package:flutter/material.dart';
+import '../../../../core/money/cash_money.dart';
 
 enum SubscriptionFrequency { weekly, monthly, quarterly, annual }
 
 extension SubscriptionFrequencyX on SubscriptionFrequency {
   String get label => switch (this) {
-        SubscriptionFrequency.weekly => 'Semanal',
-        SubscriptionFrequency.monthly => 'Mensual',
-        SubscriptionFrequency.quarterly => 'Trimestral',
-        SubscriptionFrequency.annual => 'Anual',
-      };
+    SubscriptionFrequency.weekly => 'Semanal',
+    SubscriptionFrequency.monthly => 'Mensual',
+    SubscriptionFrequency.quarterly => 'Trimestral',
+    SubscriptionFrequency.annual => 'Anual',
+  };
 
   String get shortLabel => switch (this) {
-        SubscriptionFrequency.weekly => '/sem',
-        SubscriptionFrequency.monthly => '/mes',
-        SubscriptionFrequency.quarterly => '/trim',
-        SubscriptionFrequency.annual => '/año',
-      };
+    SubscriptionFrequency.weekly => '/sem',
+    SubscriptionFrequency.monthly => '/mes',
+    SubscriptionFrequency.quarterly => '/trim',
+    SubscriptionFrequency.annual => '/año',
+  };
 
   int get daysInterval => switch (this) {
-        SubscriptionFrequency.weekly => 7,
-        SubscriptionFrequency.monthly => 30,
-        SubscriptionFrequency.quarterly => 90,
-        SubscriptionFrequency.annual => 365,
-      };
+    SubscriptionFrequency.weekly => 7,
+    SubscriptionFrequency.monthly => 30,
+    SubscriptionFrequency.quarterly => 90,
+    SubscriptionFrequency.annual => 365,
+  };
 
   double get monthlyFactor => switch (this) {
-        // 52.14 weeks per year ÷ 12 months = 4.345 weeks per month
-        SubscriptionFrequency.weekly => 52.14 / 12.0,
-        SubscriptionFrequency.monthly => 1.0,
-        // Quarterly = every 3 months = 1/3 of monthly
-        SubscriptionFrequency.quarterly => 1.0 / 3.0,
-        // Annual = 1 payment per 12 months = 1/12 per month
-        SubscriptionFrequency.annual => 1.0 / 12.0,
-      };
+    // 52.14 weeks per year ÷ 12 months = 4.345 weeks per month
+    SubscriptionFrequency.weekly => 52.14 / 12.0,
+    SubscriptionFrequency.monthly => 1.0,
+    // Quarterly = every 3 months = 1/3 of monthly
+    SubscriptionFrequency.quarterly => 1.0 / 3.0,
+    // Annual = 1 payment per 12 months = 1/12 per month
+    SubscriptionFrequency.annual => 1.0 / 12.0,
+  };
 }
 
 class Subscription {
@@ -54,6 +55,7 @@ class Subscription {
   final String name;
   final double amount;
   final DateTime nextBillingDate;
+
   /// WalletCategory.id (e.g. 'wc4').
   final String category;
   final IconData icon;
@@ -63,7 +65,9 @@ class Subscription {
   final String? note;
   final String? accountId;
 
-  double get monthlyEquivalent => amount * frequency.monthlyFactor;
+  /// Monthly-normalised cost, rounded to the cent (a presentation figure for
+  /// comparison; weekly = ×52/12 is not a whole number of cents).
+  double get monthlyEquivalent => roundCash(amount * frequency.monthlyFactor);
 
   int get daysUntilBilling =>
       nextBillingDate.difference(DateTime.now()).inDays.clamp(0, 999);
@@ -92,7 +96,13 @@ class Subscription {
         return DateTime(qy, qm, d.day.clamp(1, lastDay), d.hour, d.minute);
       case SubscriptionFrequency.annual:
         final lastDay = DateTime(d.year + 1, d.month + 1, 0).day;
-        return DateTime(d.year + 1, d.month, d.day.clamp(1, lastDay), d.hour, d.minute);
+        return DateTime(
+          d.year + 1,
+          d.month,
+          d.day.clamp(1, lastDay),
+          d.hour,
+          d.minute,
+        );
     }
   }
 

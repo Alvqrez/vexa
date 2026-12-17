@@ -1,13 +1,10 @@
+import '../../core/constants/app_spacing.dart';
 import 'package:flutter/material.dart';
 import '../../core/theme/vexa_colors_ext.dart';
 
 /// Widget de skeleton loader con efecto shimmer
 class SkeletonLoader extends StatefulWidget {
-  const SkeletonLoader({
-    super.key,
-    required this.child,
-    this.enabled = true,
-  });
+  const SkeletonLoader({super.key, required this.child, this.enabled = true});
 
   final Widget child;
   final bool enabled;
@@ -61,11 +58,7 @@ class _SkeletonLoaderState extends State<SkeletonLoader>
 
 /// Efecto shimmer (destello) que desliza sobre el contenido
 class ShimmerEffect extends StatelessWidget {
-  const ShimmerEffect({
-    super.key,
-    required this.position,
-    required this.child,
-  });
+  const ShimmerEffect({super.key, required this.position, required this.child});
 
   final double position;
   final Widget child;
@@ -135,7 +128,7 @@ class TransactionSkeleton extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: c.card,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadii.sm),
         ),
         child: Row(
           children: [
@@ -145,7 +138,7 @@ class TransactionSkeleton extends StatelessWidget {
               height: 46,
               decoration: BoxDecoration(
                 color: c.surface,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(AppRadii.xs),
               ),
             ),
             const SizedBox(width: 12),
@@ -154,17 +147,9 @@ class TransactionSkeleton extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SkeletonPlaceholder(
-                    width: 120,
-                    height: 12,
-                    borderRadius: 4,
-                  ),
+                  SkeletonPlaceholder(width: 120, height: 12, borderRadius: 4),
                   const SizedBox(height: 8),
-                  SkeletonPlaceholder(
-                    width: 80,
-                    height: 10,
-                    borderRadius: 4,
-                  ),
+                  SkeletonPlaceholder(width: 80, height: 10, borderRadius: 4),
                 ],
               ),
             ),
@@ -198,32 +183,20 @@ class AccountSkeleton extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: c.card,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(AppRadii.sm),
           border: Border.all(color: c.glassBorder, width: 0.5),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Name
-            SkeletonPlaceholder(
-              width: 100,
-              height: 14,
-              borderRadius: 4,
-            ),
+            SkeletonPlaceholder(width: 100, height: 14, borderRadius: 4),
             const SizedBox(height: 12),
             // Balance
-            SkeletonPlaceholder(
-              width: 150,
-              height: 20,
-              borderRadius: 4,
-            ),
+            SkeletonPlaceholder(width: 150, height: 20, borderRadius: 4),
             const SizedBox(height: 12),
             // Subtitle
-            SkeletonPlaceholder(
-              width: 80,
-              height: 10,
-              borderRadius: 4,
-            ),
+            SkeletonPlaceholder(width: 80, height: 10, borderRadius: 4),
           ],
         ),
       ),
@@ -235,10 +208,7 @@ class AccountSkeleton extends StatelessWidget {
 class TransactionListSkeleton extends StatelessWidget {
   final int itemCount;
 
-  const TransactionListSkeleton({
-    super.key,
-    this.itemCount = 5,
-  });
+  const TransactionListSkeleton({super.key, this.itemCount = 5});
 
   @override
   Widget build(BuildContext context) {
@@ -256,18 +226,19 @@ class TransactionListSkeleton extends StatelessWidget {
 class AccountListSkeleton extends StatelessWidget {
   final int itemCount;
 
-  const AccountListSkeleton({
-    super.key,
-    this.itemCount = 3,
-  });
+  const AccountListSkeleton({super.key, this.itemCount = 3});
 
   @override
   Widget build(BuildContext context) {
     return SkeletonLoader(
+      // shrinkWrap: this skeleton is placed inside Columns and slivers, where
+      // a plain ListView gets unbounded height and fails layout.
       child: ListView.builder(
         itemCount: itemCount,
         itemBuilder: (_, _) => const AccountSkeleton(),
         physics: const NeverScrollableScrollPhysics(),
+        shrinkWrap: true,
+        padding: EdgeInsets.zero,
       ),
     );
   }

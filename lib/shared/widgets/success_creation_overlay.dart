@@ -3,6 +3,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/theme/vexa_colors_ext.dart';
 import '../../core/constants/app_spacing.dart';
+import '../../shared/design_system/vx_components.dart';
 
 /// Confirmation card that pops out from the FAB corner (bottom-right),
 /// expands to the left, then collapses back on dismiss.
@@ -21,8 +22,13 @@ class SuccessCreationOverlay {
   }) {
     _currentEntry?.remove();
     _currentEntry = null;
-    _insertEntry(overlay,
-        title: title, subtitle: subtitle, icon: icon, duration: duration);
+    _insertEntry(
+      overlay,
+      title: title,
+      subtitle: subtitle,
+      icon: icon,
+      duration: duration,
+    );
   }
 
   /// Convenience overload for call-sites that are not async.
@@ -70,7 +76,9 @@ class SuccessCreationOverlay {
             ),
             // Card anchored just above the nav bar / FAB zone.
             Positioned(
-              bottom: AppSpacing.bottomNavHeight +
+              bottom:
+                  AppSpacing.bottomNavHeight +
+                  MediaQuery.viewPaddingOf(ctx).bottom +
                   AppSpacing.bottomNavBottomPadding +
                   AppSpacing.sm,
               left: AppSpacing.screenPadding,
@@ -186,19 +194,7 @@ class _SuccessCardState extends State<_SuccessCard>
             padding: const EdgeInsets.all(AppSpacing.lg),
             child: Row(
               children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: AppColors.positiveSurface,
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  child: Icon(
-                    widget.icon,
-                    color: AppColors.positive,
-                    size: 20,
-                  ),
-                ),
+                VxGlyph(widget.icon, color: AppColors.positive, size: 40),
                 const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Column(

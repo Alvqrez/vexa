@@ -4,31 +4,31 @@ enum TipCategory { saving, budgeting, investing, debt, habits, mindset }
 
 extension TipCategoryX on TipCategory {
   String get label => switch (this) {
-        TipCategory.saving => 'Ahorro',
-        TipCategory.budgeting => 'Presupuesto',
-        TipCategory.investing => 'Inversión',
-        TipCategory.debt => 'Deudas',
-        TipCategory.habits => 'Hábitos',
-        TipCategory.mindset => 'Mentalidad',
-      };
+    TipCategory.saving => 'Ahorro',
+    TipCategory.budgeting => 'Presupuesto',
+    TipCategory.investing => 'Inversión',
+    TipCategory.debt => 'Deudas',
+    TipCategory.habits => 'Hábitos',
+    TipCategory.mindset => 'Mentalidad',
+  };
 
   IconData get icon => switch (this) {
-        TipCategory.saving => Icons.savings_rounded,
-        TipCategory.budgeting => Icons.account_balance_wallet_rounded,
-        TipCategory.investing => Icons.trending_up_rounded,
-        TipCategory.debt => Icons.credit_card_off_rounded,
-        TipCategory.habits => Icons.repeat_rounded,
-        TipCategory.mindset => Icons.psychology_rounded,
-      };
+    TipCategory.saving => Icons.savings_rounded,
+    TipCategory.budgeting => Icons.account_balance_wallet_rounded,
+    TipCategory.investing => Icons.trending_up_rounded,
+    TipCategory.debt => Icons.credit_card_off_rounded,
+    TipCategory.habits => Icons.repeat_rounded,
+    TipCategory.mindset => Icons.psychology_rounded,
+  };
 
   Color get color => switch (this) {
-        TipCategory.saving => const Color(0xFF00D68F),
-        TipCategory.budgeting => const Color(0xFF1A7A9A),
-        TipCategory.investing => const Color(0xFFFFD54F),
-        TipCategory.debt => const Color(0xFFFF5F82),
-        TipCategory.habits => const Color(0xFFCE93D8),
-        TipCategory.mindset => const Color(0xFF64B5F6),
-      };
+    TipCategory.saving => const Color(0xFF00D68F),
+    TipCategory.budgeting => const Color(0xFF1A7A9A),
+    TipCategory.investing => const Color(0xFFFFD54F),
+    TipCategory.debt => const Color(0xFFFF5F82),
+    TipCategory.habits => const Color(0xFFCE93D8),
+    TipCategory.mindset => const Color(0xFF64B5F6),
+  };
 }
 
 class FinancialTip {
@@ -500,8 +500,9 @@ abstract final class FinancialTips {
   ];
 
   static FinancialTip get daily {
-    final dayOfYear =
-        DateTime.now().difference(DateTime(DateTime.now().year)).inDays;
+    final dayOfYear = DateTime.now()
+        .difference(DateTime(DateTime.now().year))
+        .inDays;
     return all[dayOfYear % all.length];
   }
 }

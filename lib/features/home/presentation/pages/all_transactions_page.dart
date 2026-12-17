@@ -1,21 +1,25 @@
 import 'package:flutter/material.dart';
-import 'package:vexa_finance/core/utils/haptics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
+
+import '../../../../core/constants/app_spacing.dart';
+import '../../../../core/providers/settings_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/vexa_colors_ext.dart';
-import '../../../../core/constants/app_spacing.dart';
-import '../../../../core/providers/settings_provider.dart';
-import '../providers/home_provider.dart';
+import '../../../../core/utils/haptics.dart';
+import '../../../../shared/design_system/vx_components.dart';
+import '../../../../shared/widgets/drag_handle.dart';
+import '../../../wallet/domain/models/subcategory.dart';
+import '../../../wallet/domain/models/wallet_category.dart';
+import '../../../wallet/presentation/providers/subcategories_provider.dart';
+import '../../../wallet/presentation/providers/wallet_provider.dart';
+import '../../domain/day_groups.dart';
+import '../../domain/models/account.dart';
 import '../../domain/models/transaction.dart';
 import '../../domain/models/transfer_record.dart';
-import '../../domain/models/account.dart';
+import '../providers/home_provider.dart';
 import '../widgets/transaction_item.dart';
-import '../../../wallet/domain/models/wallet_category.dart';
-import '../../../wallet/domain/models/subcategory.dart';
-import '../../../wallet/presentation/providers/wallet_provider.dart';
-import '../../../wallet/presentation/providers/subcategories_provider.dart';
+import '../widgets/transactions_section.dart' show DayCard;
 
 // ── Sort options ──────────────────────────────────────────────────────────────
 
@@ -23,17 +27,17 @@ enum _SortBy { dateDesc, dateAsc, amountDesc, amountAsc }
 
 extension _SortByX on _SortBy {
   String get label => switch (this) {
-        _SortBy.dateDesc => 'Más reciente',
-        _SortBy.dateAsc => 'Más antiguo',
-        _SortBy.amountDesc => 'Mayor monto',
-        _SortBy.amountAsc => 'Menor monto',
-      };
+    _SortBy.dateDesc => 'Más reciente',
+    _SortBy.dateAsc => 'Más antiguo',
+    _SortBy.amountDesc => 'Mayor monto',
+    _SortBy.amountAsc => 'Menor monto',
+  };
   IconData get icon => switch (this) {
-        _SortBy.dateDesc => Icons.arrow_downward_rounded,
-        _SortBy.dateAsc => Icons.arrow_upward_rounded,
-        _SortBy.amountDesc => Icons.trending_down_rounded,
-        _SortBy.amountAsc => Icons.trending_up_rounded,
-      };
+    _SortBy.dateDesc => Icons.arrow_downward_rounded,
+    _SortBy.dateAsc => Icons.arrow_upward_rounded,
+    _SortBy.amountDesc => Icons.trending_down_rounded,
+    _SortBy.amountAsc => Icons.trending_up_rounded,
+  };
 }
 
 // ── Page ──────────────────────────────────────────────────────────────────────
@@ -56,7 +60,6 @@ class _AllTransactionsPageState extends ConsumerState<AllTransactionsPage>
   String? _catFilter;
   String? _subFilter;
   _SortBy _sort = _SortBy.dateDesc;
-  bool _showSearch = false;
   String _query = '';
 
   @override
@@ -72,7 +75,10 @@ class _AllTransactionsPageState extends ConsumerState<AllTransactionsPage>
     super.dispose();
   }
 
-  List<Transaction> _applyFilters(List<Transaction> all, List<WalletCategory> walletCats) {
+  List<Transaction> _applyFilters(
+    List<Transaction> all,
+    List<WalletCategory> walletCats,
+  ) {
     var list = all;
 
     // Type filter from parent
@@ -95,12 +101,15 @@ class _AllTransactionsPageState extends ConsumerState<AllTransactionsPage>
       final qAmount = double.tryParse(q.replaceAll(',', '.'));
       final allSubs = ref.read(subcategoriesProvider);
       list = list.where((t) {
-        final catName = resolveCategory(t.category, walletCats).name.toLowerCase();
-        final subName = resolveSubcategory(t.subcategoryId, allSubs)
-                ?.name
-                .toLowerCase() ??
+        final catName = resolveCategory(
+          t.category,
+          walletCats,
+        ).name.toLowerCase();
+        final subName =
+            resolveSubcategory(t.subcategoryId, allSubs)?.name.toLowerCase() ??
             '';
-        final amountMatch = qAmount != null &&
+        final amountMatch =
+            qAmount != null &&
             ((t.amount - qAmount).abs() < 0.005 ||
                 t.amount.toStringAsFixed(2).startsWith(q) ||
                 t.amount.toStringAsFixed(0) == q);
@@ -130,18 +139,24 @@ class _AllTransactionsPageState extends ConsumerState<AllTransactionsPage>
   }
 
   List<TransferRecord> _filterTransfers(
-      List<TransferRecord> transfers, List<Account> accounts) {
+    List<TransferRecord> transfers,
+    List<Account> accounts,
+  ) {
     if (_query.trim().isEmpty) return transfers;
     final q = _query.toLowerCase();
     return transfers.where((tr) {
-      final from = accounts
-          .where((a) => a.id == tr.fromAccountId)
-          .map((a) => a.name)
-          .firstOrNull ?? '';
-      final to = accounts
-          .where((a) => a.id == tr.toAccountId)
-          .map((a) => a.name)
-          .firstOrNull ?? '';
+      final from =
+          accounts
+              .where((a) => a.id == tr.fromAccountId)
+              .map((a) => a.name)
+              .firstOrNull ??
+          '';
+      final to =
+          accounts
+              .where((a) => a.id == tr.toAccountId)
+              .map((a) => a.name)
+              .firstOrNull ??
+          '';
       return from.toLowerCase().contains(q) ||
           to.toLowerCase().contains(q) ||
           (tr.note?.toLowerCase().contains(q) ?? false);
@@ -149,43 +164,20 @@ class _AllTransactionsPageState extends ConsumerState<AllTransactionsPage>
   }
 
   List<Object> _combineAndSort(
-      List<Transaction> txns, List<TransferRecord> transfers) {
+    List<Transaction> txns,
+    List<TransferRecord> transfers,
+  ) {
     final items = <Object>[...txns, ...transfers];
     items.sort((a, b) {
       final da = a is Transaction ? a.date : (a as TransferRecord).date;
       final db = b is Transaction ? b.date : (b as TransferRecord).date;
-      return _sort == _SortBy.dateAsc
-          ? da.compareTo(db)
-          : db.compareTo(da);
+      return _sort == _SortBy.dateAsc ? da.compareTo(db) : db.compareTo(da);
     });
     return items;
   }
 
-  // Groups items (Transaction | TransferRecord) by date heading
-  Map<String, List<Object>> _groupByDate(List<Object> items) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-
-    final groups = <String, List<Object>>{};
-    for (final item in items) {
-      final date =
-          item is Transaction ? item.date : (item as TransferRecord).date;
-      final day = DateTime(date.year, date.month, date.day);
-      String key;
-      if (day == today) {
-        key = 'Hoy';
-      } else if (day == today.subtract(const Duration(days: 1))) {
-        key = 'Ayer';
-      } else if (today.difference(day).inDays < 7) {
-        final raw = DateFormat('EEEE', 'es').format(date);
-        key = raw[0].toUpperCase() + raw.substring(1);
-      } else {
-        key = DateFormat('d MMM yyyy', 'es').format(date);
-      }
-      groups.putIfAbsent(key, () => []).add(item);
-    }
-    return groups;
-  }
+  static DateTime _dateOf(Object item) =>
+      item is Transaction ? item.date : (item as TransferRecord).date;
 
   void _showSortSheet() {
     Haptics.selectionClick();
@@ -207,226 +199,178 @@ class _AllTransactionsPageState extends ConsumerState<AllTransactionsPage>
     final walletCats = ref.watch(walletCategoriesProvider);
     final accounts = ref.watch(accountsProvider);
     final allTransfers = ref.watch(transferHistoryProvider);
+    final currency = ref.watch(currencySymbolProvider);
+    final hide = ref.watch(hideAmountsProvider);
     final filtered = _applyFilters(all, walletCats);
     final showTransfers = widget.typeFilter == null && _catFilter == null;
     final filteredTransfers = showTransfers
         ? _filterTransfers(allTransfers, accounts)
         : <TransferRecord>[];
-    final combined = _combineAndSort(filtered, filteredTransfers);
-    final grouped = _groupByDate(combined);
+    final byAmount = _sort == _SortBy.amountDesc || _sort == _SortBy.amountAsc;
+    // Sorted by amount the day grouping would scatter the order, so the
+    // list becomes one card (transfers are left out: they move no money).
+    final combined = byAmount
+        ? <Object>[...filtered]
+        : _combineAndSort(filtered, filteredTransfers);
+    final groups = byAmount
+        ? const <(DateTime, List<Object>)>[]
+        : groupByDayOf<Object>(
+            combined,
+            _dateOf,
+            newestFirst: _sort != _SortBy.dateAsc,
+          );
+    final income = totalOf(filtered, income: true);
+    final expenses = totalOf(filtered, income: false);
+    final now = DateTime.now();
+    String money(double v, {bool signed = false}) =>
+        maskMoney(hide, formatAmount(v, symbol: currency, signed: signed));
 
-    final income = filtered
-        .where((t) => t.isIncome)
-        .fold(0.0, (s, t) => s + t.amount);
-    final expenses = filtered
-        .where((t) => !t.isIncome)
-        .fold(0.0, (s, t) => s + t.amount);
+    final title = widget.typeFilter == TransactionType.income
+        ? 'Ingresos'
+        : widget.typeFilter == TransactionType.expense
+        ? 'Gastos'
+        : 'Movimientos';
 
     return Scaffold(
       backgroundColor: c.background,
       body: Stack(
         children: [
-          // Background glow
-          Positioned(
-            top: -80,
-            right: -60,
-            child: Container(
-              width: 260,
-              height: 260,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(colors: [
-                  AppColors.petroleum.withValues(alpha: 0.10),
-                  Colors.transparent,
-                ]),
-              ),
-            ),
-          ),
+          const VxBackdrop(),
           SafeArea(
             bottom: false,
             child: Column(
               children: [
-                // ── Fixed header + filters ────────────────────────────────
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.screenPadding,
-                    AppSpacing.lg,
-                    AppSpacing.screenPadding,
-                    0,
-                  ),
-                  child: Column(
-                    children: [
-                      _Header(
-                        title: widget.typeFilter == TransactionType.income
-                            ? 'Ingresos'
-                            : widget.typeFilter == TransactionType.expense
-                                ? 'Egresos'
-                                : 'Transacciones',
-                        count: filtered.length,
-                        showSearch: _showSearch,
-                        onBack: () => Navigator.of(context).pop(),
-                        onSearchToggle: () {
-                          Haptics.selectionClick();
-                          setState(() {
-                            _showSearch = !_showSearch;
-                            if (!_showSearch) {
-                              _searchCtrl.clear();
-                              _focusNode.unfocus();
-                            } else {
-                              Future.delayed(
-                                const Duration(milliseconds: 100),
-                                () => _focusNode.requestFocus(),
-                              );
-                            }
-                          });
-                        },
-                        onSortTap: _showSortSheet,
-                        sortLabel: _sort.label,
-                      ),
-                      // Search bar
-                      AnimatedSize(
-                        duration: const Duration(milliseconds: 220),
-                        curve: Curves.easeOutCubic,
-                        child: _showSearch
-                            ? Padding(
-                                padding:
-                                    const EdgeInsets.only(top: AppSpacing.md),
-                                child: _SearchBar(
-                                  controller: _searchCtrl,
-                                  focusNode: _focusNode,
-                                  onClear: () {
-                                    _searchCtrl.clear();
-                                    _focusNode.unfocus();
-                                  },
-                                ),
-                              )
-                            : const SizedBox.shrink(),
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      // Summary chips
-                      Row(children: [
-                        Expanded(
-                            child: _SummaryChip(
-                                label: 'Ingresos',
-                                value: ref.watch(hideAmountsProvider)
-                                    ? '+\$••••'
-                                    : '+\$${income.toStringAsFixed(0)}',
-                                color: AppColors.positive)),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(
-                            child: _SummaryChip(
-                                label: 'Egresos',
-                                value: ref.watch(hideAmountsProvider)
-                                    ? '-\$••••'
-                                    : '-\$${expenses.toStringAsFixed(0)}',
-                                color: AppColors.negative)),
-                      ]),
-                      const SizedBox(height: AppSpacing.md),
-                      // Category filter chips
-                      SizedBox(
-                        height: 34,
-                        child: ListView(
-                          scrollDirection: Axis.horizontal,
-                          children: [
-                            _FilterChip(
-                              label: 'Todo',
-                              selected: _catFilter == null,
-                              color: AppColors.petroleum,
-                              onTap: () => setState(() {
-                                _catFilter = null;
-                                _subFilter = null;
-                              }),
-                            ),
-                            const SizedBox(width: AppSpacing.sm),
-                            ...walletCats.map((cat) => Padding(
-                                  padding: const EdgeInsets.only(
-                                      right: AppSpacing.sm),
-                                  child: _FilterChip(
-                                    label: cat.name,
-                                    selected: _catFilter == cat.id,
-                                    color: cat.color,
-                                    onTap: () => setState(() {
-                                      if (_catFilter != cat.id) {
-                                        _subFilter = null;
-                                      }
-                                      _catFilter = cat.id;
-                                    }),
-                                  ),
-                                )),
-                          ],
-                        ),
-                      ),
-                      // Subcategory filter chips (cuando hay categoría activa)
-                      Builder(builder: (context) {
-                        if (_catFilter == null) {
-                          return const SizedBox.shrink();
-                        }
-                        final subs = ref.watch(
-                            subcategoriesByCategoryProvider(_catFilter!));
-                        if (subs.isEmpty) return const SizedBox.shrink();
-                        final parent = walletCats
-                            .where((c2) => c2.id == _catFilter)
-                            .firstOrNull;
-                        final parentColor =
-                            parent?.color ?? AppColors.petroleum;
-                        return Padding(
-                          padding:
-                              const EdgeInsets.only(top: AppSpacing.sm),
-                          child: SizedBox(
-                            height: 30,
-                            child: ListView(
-                              scrollDirection: Axis.horizontal,
-                              children: [
-                                _FilterChip(
-                                  label: 'Todas',
-                                  selected: _subFilter == null,
-                                  color: parentColor,
-                                  onTap: () =>
-                                      setState(() => _subFilter = null),
-                                ),
-                                const SizedBox(width: AppSpacing.sm),
-                                ...subs.map((sub) => Padding(
-                                      padding: const EdgeInsets.only(
-                                          right: AppSpacing.sm),
-                                      child: _FilterChip(
-                                        label: sub.name,
-                                        selected: _subFilter == sub.id,
-                                        color: sub
-                                            .effectiveColor(parentColor),
-                                        onTap: () => setState(
-                                            () => _subFilter = sub.id),
-                                      ),
-                                    )),
-                              ],
-                            ),
-                          ),
-                        );
-                      }),
-                      const SizedBox(height: AppSpacing.md),
-                      Divider(
-                          height: 1,
-                          thickness: 0.5,
-                          color: c.glassBorder),
-                    ],
+                VxPageHeader(
+                  title: title,
+                  trailing: VxCircleButton(
+                    icon: Icons.swap_vert_rounded,
+                    label: 'Ordenar: ${_sort.label}',
+                    onTap: _showSortSheet,
                   ),
                 ),
-
-                // ── Scrollable transaction list ───────────────────────────
                 Expanded(
-                  child: combined.isEmpty
-                      ? _EmptyState(
-                          hasQuery: _query.isNotEmpty || _catFilter != null)
-                      : ListView.builder(
+                  child: GestureDetector(
+                    onTap: () => _focusNode.unfocus(),
+                    behavior: HitTestBehavior.translucent,
+                    child: CustomScrollView(
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      slivers: [
+                        SliverPadding(
                           padding: const EdgeInsets.fromLTRB(
                             AppSpacing.screenPadding,
-                            AppSpacing.md,
+                            AppSpacing.sm,
                             AppSpacing.screenPadding,
-                            120,
+                            0,
                           ),
-                          itemCount: grouped.length,
-                          itemBuilder: (context, index) =>
-                              _buildGroup(context, index, grouped, accounts),
+                          sliver: SliverList.list(
+                            children: [
+                              _SearchField(
+                                controller: _searchCtrl,
+                                focusNode: _focusNode,
+                                onClear: () {
+                                  _searchCtrl.clear();
+                                  _focusNode.unfocus();
+                                },
+                              ),
+                              const SizedBox(height: AppSpacing.md),
+                              _TotalsCard(
+                                income: money(income, signed: true),
+                                expenses: money(-expenses, signed: true),
+                                count: filtered.length,
+                                showIncome:
+                                    widget.typeFilter !=
+                                    TransactionType.expense,
+                                showExpenses:
+                                    widget.typeFilter != TransactionType.income,
+                              ),
+                              const SizedBox(height: AppSpacing.md),
+                            ],
+                          ),
                         ),
+                        SliverToBoxAdapter(
+                          child: _CategoryChips(
+                            categories: walletCats,
+                            selected: _catFilter,
+                            onSelect: (id) => setState(() {
+                              if (_catFilter != id) _subFilter = null;
+                              _catFilter = id;
+                            }),
+                          ),
+                        ),
+                        if (_catFilter != null)
+                          SliverToBoxAdapter(
+                            child: _SubcategoryChips(
+                              categoryId: _catFilter!,
+                              parentColor:
+                                  walletCats
+                                      .where((x) => x.id == _catFilter)
+                                      .firstOrNull
+                                      ?.color ??
+                                  AppColors.petroleum,
+                              selected: _subFilter,
+                              onSelect: (id) => setState(() => _subFilter = id),
+                            ),
+                          ),
+                        const SliverToBoxAdapter(
+                          child: SizedBox(height: AppSpacing.md),
+                        ),
+                        if (combined.isEmpty)
+                          SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: _EmptyState(
+                              hasQuery: _query.isNotEmpty || _catFilter != null,
+                            ),
+                          )
+                        else if (byAmount)
+                          SliverPadding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.screenPadding,
+                            ),
+                            sliver: SliverToBoxAdapter(
+                              child: _ItemsCard(
+                                items: combined,
+                                accounts: accounts,
+                              ),
+                            ),
+                          )
+                        else
+                          for (final (day, items) in groups)
+                            SliverMainAxisGroup(
+                              slivers: [
+                                SliverPersistentHeader(
+                                  pinned: true,
+                                  delegate: _DayHeaderDelegate(
+                                    label: dayGroupLabel(day, now),
+                                    net: money(
+                                      netOf(items.whereType<Transaction>()),
+                                      signed: true,
+                                    ),
+                                    positive:
+                                        netOf(items.whereType<Transaction>()) >
+                                        0,
+                                  ),
+                                ),
+                                SliverPadding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    AppSpacing.screenPadding,
+                                    0,
+                                    AppSpacing.screenPadding,
+                                    AppSpacing.lg,
+                                  ),
+                                  sliver: SliverToBoxAdapter(
+                                    child: _ItemsCard(
+                                      items: items,
+                                      accounts: accounts,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                        const SliverToBoxAdapter(child: SizedBox(height: 120)),
+                      ],
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -435,182 +379,117 @@ class _AllTransactionsPageState extends ConsumerState<AllTransactionsPage>
       ),
     );
   }
-
-  Widget _buildGroup(
-    BuildContext context,
-    int index,
-    Map<String, List<Object>> groups,
-    List<Account> accounts,
-  ) {
-    final c = context.colors;
-    final entry = groups.entries.elementAt(index);
-    final items = entry.value;
-    return Column(
-      key: ValueKey('group_${entry.key}'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(
-              top: AppSpacing.lg, bottom: AppSpacing.sm),
-          child: _DateHeader(label: entry.key),
-        ),
-        Container(
-          decoration: BoxDecoration(
-            color: c.card,
-            borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-            border: Border.all(color: c.glassBorder, width: 0.5),
-          ),
-          child: Column(
-            children: [
-              for (int i = 0; i < items.length; i++) ...[
-                if (items[i] is Transaction)
-                  TransactionItem(
-                    key: ValueKey((items[i] as Transaction).id),
-                    transaction: items[i] as Transaction,
-                    isLast: i == items.length - 1,
-                  )
-                else
-                  _TransferRow(
-                    key: ValueKey((items[i] as TransferRecord).id),
-                    transfer: items[i] as TransferRecord,
-                    accounts: accounts,
-                    isLast: i == items.length - 1,
-                  ),
-                if (i < items.length - 1)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md),
-                    child: Divider(
-                      height: 1,
-                      thickness: 0.5,
-                      color: c.glassBorder,
-                    ),
-                  ),
-              ],
-            ],
-          ),
-        ),
-      ],
-    );
-  }
 }
 
-// ── Header ────────────────────────────────────────────────────────────────────
+// ── Items card (one day, or the whole list sorted by amount) ─────────────────
 
-class _Header extends StatelessWidget {
-  const _Header({
-    required this.title,
-    required this.count,
-    required this.showSearch,
-    required this.onBack,
-    required this.onSearchToggle,
-    required this.onSortTap,
-    required this.sortLabel,
-  });
-  final String title;
-  final int count;
-  final bool showSearch;
-  final VoidCallback onBack;
-  final VoidCallback onSearchToggle;
-  final VoidCallback onSortTap;
-  final String sortLabel;
+class _ItemsCard extends StatelessWidget {
+  const _ItemsCard({required this.items, required this.accounts});
+
+  final List<Object> items;
+  final List<Account> accounts;
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    return Row(
+    return DayCard(
       children: [
-        GestureDetector(
-          onTap: onBack,
-          child: Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: c.glass,
-              borderRadius: BorderRadius.circular(11),
-              border: Border.all(color: c.glassBorder, width: 0.5),
+        for (int i = 0; i < items.length; i++)
+          if (items[i] is Transaction)
+            TransactionItem(
+              key: ValueKey((items[i] as Transaction).id),
+              transaction: items[i] as Transaction,
+              isLast: i == items.length - 1,
+              showDate: false,
+            )
+          else
+            _TransferRow(
+              key: ValueKey((items[i] as TransferRecord).id),
+              transfer: items[i] as TransferRecord,
+              accounts: accounts,
             ),
-            child: Icon(Icons.arrow_back_rounded,
-                size: 18, color: c.textSecondary),
-          ),
-        ),
-        const SizedBox(width: AppSpacing.md),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title,
-                  style: AppTypography.headingM
-                      .copyWith(color: c.textPrimary)),
-              Text('$count movimientos',
-                  style: AppTypography.labelS
-                      .copyWith(color: c.textTertiary)),
-            ],
-          ),
-        ),
-        // Sort button
-        GestureDetector(
-          onTap: onSortTap,
-          child: Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: c.glass,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: c.glassBorder, width: 0.5),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.sort_rounded,
-                    size: 14, color: c.textTertiary),
-                const SizedBox(width: 4),
-                Text(sortLabel.split(' ').first,
-                    style: AppTypography.labelS
-                        .copyWith(color: c.textSecondary)),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(width: AppSpacing.sm),
-        // Search toggle
-        GestureDetector(
-          onTap: onSearchToggle,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: showSearch
-                  ? AppColors.emeraldSurface
-                  : c.glass,
-              borderRadius: BorderRadius.circular(11),
-              border: Border.all(
-                color: showSearch
-                    ? AppColors.emerald.withValues(alpha: 0.3)
-                    : c.glassBorder,
-                width: 0.5,
-              ),
-            ),
-            child: Icon(
-              showSearch ? Icons.search_off_rounded : Icons.search_rounded,
-              size: 18,
-              color: showSearch ? AppColors.emerald : c.textSecondary,
-            ),
-          ),
-        ),
       ],
     );
   }
 }
 
-// ── Search bar ────────────────────────────────────────────────────────────────
+// ── Sticky day header ─────────────────────────────────────────────────────────
 
-class _SearchBar extends StatelessWidget {
-  const _SearchBar(
-      {required this.controller,
-      required this.focusNode,
-      required this.onClear});
+class _DayHeaderDelegate extends SliverPersistentHeaderDelegate {
+  _DayHeaderDelegate({
+    required this.label,
+    required this.net,
+    required this.positive,
+  });
+
+  final String label;
+  final String net;
+  final bool positive;
+
+  static const double _height = 44;
+
+  @override
+  double get minExtent => _height;
+  @override
+  double get maxExtent => _height;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlaps) {
+    final c = context.colors;
+    return Container(
+      height: _height,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.screenPadding + 4,
+      ),
+      // Solid enough to read over the rows scrolling under it.
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            c.background,
+            c.background.withValues(alpha: overlaps ? 0.92 : 0),
+          ],
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.labelL.copyWith(
+                color: c.textSecondary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          Text(
+            net,
+            style: AppTypography.labelM.copyWith(
+              color: positive ? AppColors.positive : c.textTertiary,
+              fontWeight: FontWeight.w600,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(_DayHeaderDelegate old) =>
+      old.label != label || old.net != net || old.positive != positive;
+}
+
+// ── Search field ──────────────────────────────────────────────────────────────
+
+class _SearchField extends StatelessWidget {
+  const _SearchField({
+    required this.controller,
+    required this.focusNode,
+    required this.onClear,
+  });
   final TextEditingController controller;
   final FocusNode focusNode;
   final VoidCallback onClear;
@@ -618,31 +497,259 @@ class _SearchBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Container(
-      decoration: BoxDecoration(
-        color: c.glass,
-        borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-        border: Border.all(color: c.glassBorderStrong, width: 0.5),
+    return VxGlass(
+      role: VxGlassRole.control,
+      radius: AppRadii.pill,
+      shadow: false,
+      child: SizedBox(
+        height: 46,
+        child: TextField(
+          controller: controller,
+          focusNode: focusNode,
+          textInputAction: TextInputAction.search,
+          style: AppTypography.bodyM.copyWith(color: c.textPrimary),
+          decoration: InputDecoration(
+            isDense: true,
+            hintText: 'Buscar comercio, nota, categoría o monto',
+            hintStyle: AppTypography.bodyM.copyWith(color: c.textTertiary),
+            prefixIcon: Icon(
+              Icons.search_rounded,
+              size: 20,
+              color: c.textTertiary,
+            ),
+            suffixIcon: controller.text.isNotEmpty
+                ? IconButton(
+                    tooltip: 'Borrar búsqueda',
+                    onPressed: onClear,
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 18,
+                      color: c.textTertiary,
+                    ),
+                  )
+                : null,
+            border: InputBorder.none,
+            contentPadding: const EdgeInsets.symmetric(vertical: 13),
+          ),
+        ),
       ),
-      child: TextField(
-        controller: controller,
-        focusNode: focusNode,
-        style: AppTypography.bodyM.copyWith(color: c.textPrimary),
-        decoration: InputDecoration(
-          hintText: 'Buscar por nombre, nota, categoría o monto…',
-          hintStyle: AppTypography.bodyM.copyWith(color: c.textTertiary),
-          prefixIcon: Icon(Icons.search_rounded,
-              size: 18, color: c.textTertiary),
-          suffixIcon: controller.text.isNotEmpty
-              ? GestureDetector(
-                  onTap: onClear,
-                  child: Icon(Icons.close_rounded,
-                      size: 16, color: c.textTertiary),
-                )
-              : null,
-          border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.lg, vertical: AppSpacing.md),
+    );
+  }
+}
+
+// ── Totals ────────────────────────────────────────────────────────────────────
+
+class _TotalsCard extends StatelessWidget {
+  const _TotalsCard({
+    required this.income,
+    required this.expenses,
+    required this.count,
+    required this.showIncome,
+    required this.showExpenses,
+  });
+
+  final String income;
+  final String expenses;
+  final int count;
+  final bool showIncome;
+  final bool showExpenses;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    Widget col(String label, String value, Color color) => Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: AppTypography.labelM.copyWith(color: c.textTertiary),
+          ),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: AppTypography.headingM.copyWith(
+                color: color,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    return VxSurface(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              if (showIncome) col('Entró', income, AppColors.positive),
+              if (showIncome && showExpenses)
+                Container(
+                  width: 0.5,
+                  height: 36,
+                  margin: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                  color: c.glassBorder,
+                ),
+              if (showExpenses) col('Salió', expenses, c.textPrimary),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            count == 1 ? '1 movimiento' : '$count movimientos',
+            style: AppTypography.labelS.copyWith(color: c.textTertiary),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Filter chips ──────────────────────────────────────────────────────────────
+
+class _CategoryChips extends StatelessWidget {
+  const _CategoryChips({
+    required this.categories,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final List<WalletCategory> categories;
+  final String? selected;
+  final ValueChanged<String?> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 40,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.screenPadding,
+        ),
+        children: [
+          _GlassChip(
+            label: 'Todo',
+            selected: selected == null,
+            color: AppColors.accent,
+            onTap: () => onSelect(null),
+          ),
+          for (final cat in categories) ...[
+            const SizedBox(width: AppSpacing.sm),
+            _GlassChip(
+              label: cat.name,
+              icon: cat.icon,
+              selected: selected == cat.id,
+              color: cat.color,
+              onTap: () => onSelect(cat.id),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _SubcategoryChips extends ConsumerWidget {
+  const _SubcategoryChips({
+    required this.categoryId,
+    required this.parentColor,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final String categoryId;
+  final Color parentColor;
+  final String? selected;
+  final ValueChanged<String?> onSelect;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final subs = ref.watch(subcategoriesByCategoryProvider(categoryId));
+    if (subs.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.sm),
+      child: SizedBox(
+        height: 36,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.screenPadding,
+          ),
+          children: [
+            _GlassChip(
+              label: 'Todas',
+              selected: selected == null,
+              color: parentColor,
+              onTap: () => onSelect(null),
+            ),
+            for (final sub in subs) ...[
+              const SizedBox(width: AppSpacing.sm),
+              _GlassChip(
+                label: sub.name,
+                selected: selected == sub.id,
+                color: sub.effectiveColor(parentColor),
+                onTap: () => onSelect(sub.id),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _GlassChip extends StatelessWidget {
+  const _GlassChip({
+    required this.label,
+    required this.selected,
+    required this.color,
+    required this.onTap,
+    this.icon,
+  });
+
+  final String label;
+  final bool selected;
+  final Color color;
+  final VoidCallback onTap;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return VxPressable(
+      onTap: () {
+        Haptics.selectionClick();
+        onTap();
+      },
+      scale: 0.95,
+      semanticLabel: label,
+      child: VxGlass(
+        role: VxGlassRole.control,
+        radius: AppRadii.pill,
+        shadow: false,
+        tint: selected ? color.withValues(alpha: 0.22) : null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 15, color: selected ? color : c.textTertiary),
+                const SizedBox(width: 6),
+              ],
+              Text(
+                label,
+                style: AppTypography.labelM.copyWith(
+                  color: selected ? c.textPrimary : c.textSecondary,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -659,193 +766,78 @@ class _SortSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(
-          AppSpacing.xxl, AppSpacing.md, AppSpacing.xxl, AppSpacing.xxl),
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(AppSpacing.cardRadiusL)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Center(
-            child: Container(
-              width: 36,
-              height: 4,
-              margin: const EdgeInsets.only(bottom: AppSpacing.xl),
-              decoration: BoxDecoration(
-                color: c.textTertiary.withValues(alpha: 0.4),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      child: VxSheetSurface(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.md,
+            AppSpacing.lg,
+            AppSpacing.lg,
           ),
-          Text('Ordenar por',
-              style: AppTypography.headingS.copyWith(color: c.textPrimary)),
-          const SizedBox(height: AppSpacing.xl),
-          ..._SortBy.values.map((s) {
-            final active = s == current;
-            return GestureDetector(
-              onTap: () {
-                Haptics.selectionClick();
-                onSelect(s);
-                Navigator.pop(context);
-              },
-              child: Container(
-                margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                decoration: BoxDecoration(
-                  color: active
-                      ? AppColors.emeraldSurface
-                      : c.glass,
-                  borderRadius:
-                      BorderRadius.circular(AppSpacing.cardRadius),
-                  border: Border.all(
-                    color: active
-                        ? AppColors.emerald.withValues(alpha: 0.3)
-                        : c.glassBorder,
-                    width: 0.5,
-                  ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Center(child: DragHandle()),
+              const SizedBox(height: AppSpacing.md),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                child: Text(
+                  'Ordenar por',
+                  style: AppTypography.headingM.copyWith(color: c.textPrimary),
                 ),
-                child: Row(
+              ),
+              const SizedBox(height: AppSpacing.md),
+              VxGlass(
+                child: Column(
                   children: [
-                    Icon(s.icon,
-                        size: 18,
-                        color: active
-                            ? AppColors.emerald
-                            : c.textSecondary),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: Text(s.label,
-                          style: AppTypography.labelL.copyWith(
-                            color: active
-                                ? AppColors.emerald
-                                : c.textPrimary,
-                            fontWeight: active
-                                ? FontWeight.w600
-                                : FontWeight.w400,
-                          )),
-                    ),
-                    if (active)
-                      const Icon(Icons.check_rounded,
-                          size: 16, color: AppColors.emerald),
+                    for (final s in _SortBy.values) ...[
+                      if (s != _SortBy.values.first) const VxRowDivider(),
+                      VxPressable(
+                        onTap: () {
+                          Haptics.selectionClick();
+                          onSelect(s);
+                          Navigator.pop(context);
+                        },
+                        scale: 0.99,
+                        semanticLabel: s.label,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.lg,
+                            vertical: 14,
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(s.icon, size: 18, color: c.textSecondary),
+                              const SizedBox(width: AppSpacing.md),
+                              Expanded(
+                                child: Text(
+                                  s.label,
+                                  style: AppTypography.labelL.copyWith(
+                                    color: c.textPrimary,
+                                    fontWeight: s == current
+                                        ? FontWeight.w600
+                                        : FontWeight.w400,
+                                  ),
+                                ),
+                              ),
+                              if (s == current)
+                                Icon(
+                                  Icons.check_rounded,
+                                  size: 18,
+                                  color: AppColors.accent,
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
-            );
-          }),
-        ],
-      ),
-    );
-  }
-}
-
-// ── Date header ───────────────────────────────────────────────────────────────
-
-class _DateHeader extends StatelessWidget {
-  const _DateHeader({required this.label});
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Row(
-      children: [
-        Text(label,
-            style: AppTypography.labelM.copyWith(
-                color: c.textTertiary,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.2)),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(
-          child: Divider(
-            height: 1,
-            thickness: 0.5,
-            color: c.glassBorder,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-// ── Summary chip ──────────────────────────────────────────────────────────────
-
-class _SummaryChip extends StatelessWidget {
-  const _SummaryChip(
-      {required this.label, required this.value, required this.color});
-  final String label;
-  final String value;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.lg, vertical: AppSpacing.md),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-        border:
-            Border.all(color: color.withValues(alpha: 0.20), width: 0.5),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(label,
-              style: AppTypography.labelS
-                  .copyWith(color: context.colors.textTertiary)),
-          Text(value,
-              style: AppTypography.headingS
-                  .copyWith(color: color, fontSize: 14)),
-        ],
-      ),
-    );
-  }
-}
-
-// ── Filter chip ───────────────────────────────────────────────────────────────
-
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({
-    required this.label,
-    required this.selected,
-    required this.color,
-    required this.onTap,
-  });
-  final String label;
-  final bool selected;
-  final Color color;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () {
-        Haptics.selectionClick();
-        onTap();
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(
-          color: selected
-              ? color.withValues(alpha: 0.18)
-              : context.colors.glass,
-          borderRadius: BorderRadius.circular(AppSpacing.pillRadius),
-          border: Border.all(
-            color: selected
-                ? color.withValues(alpha: 0.35)
-                : context.colors.glassBorder,
-            width: 0.5,
-          ),
-        ),
-        child: Text(
-          label,
-          style: AppTypography.labelM.copyWith(
-            color: selected ? color : context.colors.textSecondary,
-            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+            ],
           ),
         ),
       ),
@@ -862,44 +854,37 @@ class _EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.huge),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 72,
-              height: 72,
-              decoration: BoxDecoration(
-                color: c.glass,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: c.glassBorder, width: 0.5),
-              ),
-              child: Icon(Icons.receipt_long_rounded,
-                  size: 32, color: c.textTertiary),
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.huge),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          VxGlyph(
+            hasQuery ? Icons.search_off_rounded : Icons.receipt_long_rounded,
+            color: AppColors.accent,
+            size: 64,
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          Text(
+            hasQuery ? 'Sin resultados' : 'Sin movimientos',
+            style: AppTypography.headingS.copyWith(color: c.textPrimary),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            hasQuery
+                ? 'Prueba con otro término o limpia los filtros.'
+                : 'Registra tu primer gasto o ingreso\ncon el botón +.',
+            style: AppTypography.bodyM.copyWith(
+              color: c.textTertiary,
+              height: 1.5,
             ),
-            const SizedBox(height: AppSpacing.xl),
-            Text(
-              hasQuery ? 'Sin resultados' : 'Sin movimientos',
-              style: AppTypography.headingS.copyWith(color: c.textPrimary),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              hasQuery
-                  ? 'Prueba con otro término o limpia los filtros.'
-                  : 'Registra tu primer gasto o ingreso\ncon el botón +.',
-              style: AppTypography.bodyM
-                  .copyWith(color: c.textTertiary, height: 1.5),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
+            textAlign: TextAlign.center,
+          ),
+        ],
       ),
     );
   }
 }
-
 
 // ── Transfer row ──────────────────────────────────────────────────────────────
 
@@ -908,40 +893,39 @@ class _TransferRow extends ConsumerWidget {
     super.key,
     required this.transfer,
     required this.accounts,
-    this.isLast = false,
   });
 
   final TransferRecord transfer;
   final List<Account> accounts;
-  final bool isLast;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final currency = ref.watch(currencySymbolProvider);
-    final from = accounts
-        .where((a) => a.id == transfer.fromAccountId)
-        .map((a) => a.name)
-        .firstOrNull ?? transfer.fromAccountId;
-    final to = accounts
-        .where((a) => a.id == transfer.toAccountId)
-        .map((a) => a.name)
-        .firstOrNull ?? transfer.toAccountId;
+    final from =
+        accounts
+            .where((a) => a.id == transfer.fromAccountId)
+            .map((a) => a.name)
+            .firstOrNull ??
+        transfer.fromAccountId;
+    final to =
+        accounts
+            .where((a) => a.id == transfer.toAccountId)
+            .map((a) => a.name)
+            .firstOrNull ??
+        transfer.toAccountId;
 
     return Padding(
       padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md, vertical: AppSpacing.md),
+        horizontal: AppSpacing.lg,
+        vertical: 12,
+      ),
       child: Row(
         children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              color: AppColors.petroleumSurface,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: const Icon(Icons.swap_horiz_rounded,
-                color: AppColors.petroleumLight, size: 20),
+          const VxGlyph(
+            Icons.swap_horiz_rounded,
+            color: AppColors.petroleum,
+            size: 42,
           ),
           const SizedBox(width: AppSpacing.md),
           Expanded(
@@ -966,11 +950,15 @@ class _TransferRow extends ConsumerWidget {
             ),
           ),
           Text(
-            '$currency${transfer.amount.toStringAsFixed(2)}',
+            maskMoney(
+              ref.watch(hideAmountsProvider),
+              formatAmount(transfer.amount, symbol: currency),
+            ),
             style: AppTypography.labelL.copyWith(
-              color: AppColors.petroleum,
+              color: c.textSecondary,
               fontWeight: FontWeight.w600,
-              fontSize: 14,
+              fontSize: 15,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ],

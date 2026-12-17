@@ -1,3 +1,4 @@
+import 'package:vexa_finance/shared/design_system/vx_glass.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,15 +11,28 @@ import '../providers/home_provider.dart';
 
 // Short month names in Spanish for axis labels.
 const _months = [
-  '', 'ene', 'feb', 'mar', 'abr', 'may', 'jun',
-  'jul', 'ago', 'sep', 'oct', 'nov', 'dic',
+  '',
+  'ene',
+  'feb',
+  'mar',
+  'abr',
+  'may',
+  'jun',
+  'jul',
+  'ago',
+  'sep',
+  'oct',
+  'nov',
+  'dic',
 ];
 
 String _fmtAmt(double v) {
   final abs = v.abs();
   final sign = v < 0 ? '-' : '';
   if (abs >= 1000000) return '$sign${(abs / 1000000).toStringAsFixed(1)}M';
-  if (abs >= 1000) return '$sign${(abs / 1000).toStringAsFixed(abs >= 10000 ? 0 : 1)}k';
+  if (abs >= 1000) {
+    return '$sign${(abs / 1000).toStringAsFixed(abs >= 10000 ? 0 : 1)}k';
+  }
   return v.toStringAsFixed(0);
 }
 
@@ -69,22 +83,24 @@ class _BalanceChartCardState extends ConsumerState<BalanceChartCard>
     final range = (maxY - minY).abs();
     final padY = range > 0 ? range * 0.20 : 100.0;
 
-    final spots = history.asMap().entries
+    final spots = history
+        .asMap()
+        .entries
         .map((e) => FlSpot(e.key.toDouble(), e.value.balance))
         .toList();
 
     final isPositive = values.last >= values.first;
-    final lineColor = isPositive ? AppColors.emerald : AppColors.negative;
+    final lineColor = isPositive ? AppColors.positive : AppColors.negative;
     final emptySpots = spots.map((s) => FlSpot(s.x, minY)).toList();
 
-    return Container(
+    return VxGlass(
+      radius: AppSpacing.cardRadius,
+      shadow: false,
       padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md, AppSpacing.lg, AppSpacing.md, AppSpacing.lg,
-      ),
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-        border: Border.all(color: c.glassBorder, width: 0.5),
+        AppSpacing.md,
+        AppSpacing.lg,
+        AppSpacing.md,
+        AppSpacing.lg,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -104,7 +120,10 @@ class _BalanceChartCardState extends ConsumerState<BalanceChartCard>
                   ),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: lineColor.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(AppSpacing.pillRadius),
@@ -127,8 +146,26 @@ class _BalanceChartCardState extends ConsumerState<BalanceChartCard>
             height: 180,
             child: LineChart(
               _ready
-                  ? _buildData(c, spots, lineColor, minY, maxY, padY, currency, history)
-                  : _buildData(c, emptySpots, lineColor, minY, maxY, padY, currency, history),
+                  ? _buildData(
+                      c,
+                      spots,
+                      lineColor,
+                      minY,
+                      maxY,
+                      padY,
+                      currency,
+                      history,
+                    )
+                  : _buildData(
+                      c,
+                      emptySpots,
+                      lineColor,
+                      minY,
+                      maxY,
+                      padY,
+                      currency,
+                      history,
+                    ),
               duration: const Duration(milliseconds: 900),
               curve: Curves.easeOutCubic,
             ),
@@ -138,7 +175,11 @@ class _BalanceChartCardState extends ConsumerState<BalanceChartCard>
           // ── Footer ───────────────────────────────────────────────────────
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-            child: _Footer(history: history, currency: currency, lineColor: lineColor),
+            child: _Footer(
+              history: history,
+              currency: currency,
+              lineColor: lineColor,
+            ),
           ),
         ],
       ),
@@ -169,7 +210,10 @@ class _BalanceChartCardState extends ConsumerState<BalanceChartCard>
           getTooltipColor: (_) => c.card,
           tooltipBorder: BorderSide(color: c.glassBorderStrong, width: 0.5),
           tooltipRoundedRadius: AppSpacing.cardRadius.toDouble(),
-          tooltipPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          tooltipPadding: const EdgeInsets.symmetric(
+            horizontal: 10,
+            vertical: 6,
+          ),
           getTooltipItems: (touchedSpots) => touchedSpots.map((s) {
             final idx = s.spotIndex.clamp(0, history.length - 1);
             final point = history[idx];
@@ -210,7 +254,9 @@ class _BalanceChartCardState extends ConsumerState<BalanceChartCard>
       titlesData: FlTitlesData(
         show: true,
         topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-        rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+        rightTitles: const AxisTitles(
+          sideTitles: SideTitles(showTitles: false),
+        ),
 
         // Y axis — amounts
         leftTitles: AxisTitles(
@@ -245,7 +291,9 @@ class _BalanceChartCardState extends ConsumerState<BalanceChartCard>
             reservedSize: 24,
             getTitlesWidget: (value, meta) {
               final idx = value.toInt();
-              if (idx < 0 || idx >= history.length) return const SizedBox.shrink();
+              if (idx < 0 || idx >= history.length) {
+                return const SizedBox.shrink();
+              }
               // Only show first, ~middle ticks, and last to avoid crowding
               if (idx != 0 && idx != spots.length - 1) {
                 final isInterval = idx % 6 == 0;

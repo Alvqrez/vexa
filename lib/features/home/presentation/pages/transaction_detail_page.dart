@@ -1,23 +1,29 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
-import 'package:vexa_finance/core/utils/haptics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import '../../../../core/utils/receipt_image_store.dart';
+
+import '../../../../core/constants/app_spacing.dart';
+import '../../../../core/providers/settings_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/vexa_colors_ext.dart';
-import '../../../../core/constants/app_spacing.dart';
-import '../../../../core/providers/settings_provider.dart';
-import '../../domain/models/transaction.dart';
+import '../../../../core/utils/haptics.dart';
+import '../../../../core/utils/receipt_image_store.dart';
+import '../../../../shared/design_system/vx_components.dart';
+import '../../../wallet/domain/models/subcategory.dart';
+import '../../../wallet/domain/models/wallet_category.dart';
+import '../../../wallet/presentation/providers/subcategories_provider.dart';
+import '../../../wallet/presentation/providers/wallet_provider.dart';
 import '../../domain/models/account.dart';
+import '../../domain/models/transaction.dart';
 import '../providers/home_provider.dart';
 import 'add_transaction_page.dart';
-import '../../../wallet/domain/models/wallet_category.dart';
-import '../../../wallet/domain/models/subcategory.dart';
-import '../../../wallet/presentation/providers/wallet_provider.dart';
-import '../../../wallet/presentation/providers/subcategories_provider.dart';
 
+/// A movement as a glass receipt (Apple Wallet style): big glyph, the amount
+/// centred, merchant and when, then one glass card with the details and the
+/// two actions. Follows the stored transaction, so an edit shows at once.
 class TransactionDetailPage extends ConsumerWidget {
   const TransactionDetailPage({super.key, required this.transaction});
 
@@ -27,276 +33,244 @@ class TransactionDetailPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final currency = ref.watch(currencySymbolProvider);
+    final hide = ref.watch(hideAmountsProvider);
+    final t =
+        ref
+            .watch(transactionsProvider)
+            .where((x) => x.id == transaction.id)
+            .firstOrNull ??
+        transaction;
     final accounts = ref.watch(accountsProvider);
-    final account = transaction.accountId != null
-        ? accounts.where((a) => a.id == transaction.accountId).firstOrNull
+    final account = t.accountId != null
+        ? accounts.where((a) => a.id == t.accountId).firstOrNull
         : null;
-    final cats = ref.watch(walletCategoriesProvider);
-    final cat = resolveCategory(transaction.category, cats);
+    final cat = resolveCategory(
+      t.category,
+      ref.watch(walletCategoriesProvider),
+    );
     final sub = resolveSubcategory(
-        transaction.subcategoryId, ref.watch(subcategoriesProvider));
-    final isIncome = transaction.isIncome;
-    final amountColor = isIncome ? AppColors.positive : AppColors.negative;
+      t.subcategoryId,
+      ref.watch(subcategoriesProvider),
+    );
+    final glyphColor = sub?.effectiveColor(cat.color) ?? cat.color;
+    final amount = maskMoney(
+      hide,
+      formatAmount(
+        t.isIncome ? t.amount : -t.amount,
+        symbol: currency,
+        signed: true,
+      ),
+    );
 
     return Scaffold(
       backgroundColor: c.background,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: GestureDetector(
-          onTap: () => Navigator.of(context).pop(),
-          child: Container(
-            margin: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: c.glassMedium,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              Icons.arrow_back_rounded,
-              color: c.textPrimary,
-              size: 20,
-            ),
-          ),
-        ),
-        title: Text(
-          'Detalle',
-          style: AppTypography.headingS.copyWith(color: c.textPrimary),
-        ),
-        centerTitle: true,
-        actions: [
-          _MoreMenuButton(transaction: transaction, account: account),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.screenPadding,
-          vertical: AppSpacing.lg,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Hero amount card
-            Container(
-              padding: const EdgeInsets.symmetric(
-                vertical: AppSpacing.xxxl,
-                horizontal: AppSpacing.xxl,
-              ),
-              decoration: BoxDecoration(
-                color: amountColor.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(AppSpacing.cardRadiusL),
-                border: Border.all(
-                  color: amountColor.withValues(alpha: 0.18),
-                ),
-              ),
-              child: Column(
-                children: [
-                  // Hero: icon expanding from transaction list
-                  Hero(
-                    tag: 'txn_icon_${transaction.id}',
-                    child: Container(
-                      width: 64,
-                      height: 64,
-                      decoration: BoxDecoration(
-                        color: cat.surface,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Icon(
-                        sub?.icon ?? cat.icon,
-                        color: sub?.effectiveColor(cat.color) ?? cat.color,
-                        size: 28,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-                  // Amount
-                  Text(
-                    ref.watch(hideAmountsProvider)
-                        ? '${isIncome ? '+' : '-'}$currency••••'
-                        : transaction.formattedWith(currency),
-                    style: AppTypography.displayM.copyWith(
-                      color: amountColor,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  // Merchant
-                  Text(
-                    transaction.merchant,
-                    style: AppTypography.headingM.copyWith(
-                      color: c.textPrimary,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  // Type badge
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: amountColor.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(AppSpacing.pillRadius),
-                    ),
-                    child: Text(
-                      isIncome ? 'Ingreso' : 'Gasto',
-                      style: AppTypography.labelM.copyWith(
-                        color: amountColor,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: AppSpacing.xxl),
-
-            // Details list
-            Container(
-              decoration: BoxDecoration(
-                color: c.card,
-                borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-                border: Border.all(color: c.glassBorder, width: 0.5),
-              ),
-              child: Column(
-                children: [
-                  _DetailRow(
-                    icon: Icons.category_rounded,
-                    label: 'Categoría',
-                    value: cat.name,
-                    valueColor: cat.color,
-                  ),
-                  if (sub != null) ...[
-                    _Divider(),
-                    _DetailRow(
-                      icon: sub.icon,
-                      label: 'Subcategoría',
-                      value: sub.name,
-                      valueColor: sub.effectiveColor(cat.color),
-                    ),
-                  ],
-                  _Divider(),
-                  _DetailRow(
-                    icon: Icons.calendar_today_rounded,
-                    label: 'Fecha',
-                    value: _formatDate(transaction.date),
-                  ),
-                  _Divider(),
-                  _DetailRow(
-                    icon: Icons.access_time_rounded,
-                    label: 'Hora',
-                    value: DateFormat('HH:mm').format(transaction.date),
-                  ),
-                  if (account != null) ...[
-                    _Divider(),
-                    _DetailRow(
-                      icon: account.icon.iconData,
-                      label: 'Cuenta',
-                      value: account.name,
-                      valueColor: account.color,
-                    ),
-                  ],
-                  if (transaction.note != null &&
-                      transaction.note!.isNotEmpty) ...[
-                    _Divider(),
-                    _DetailRow(
-                      icon: Icons.notes_rounded,
-                      label: 'Nota',
-                      value: transaction.note!,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-
-            // Photos
-            if (transaction.imagePaths.isNotEmpty) ...[
-              const SizedBox(height: AppSpacing.xxl),
-              Text(
-                'Fotos adjuntas',
-                style: AppTypography.labelL.copyWith(
-                  color: c.textPrimary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              SizedBox(
-                height: 88,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: transaction.imagePaths.length,
-                  separatorBuilder: (_, i) =>
-                      const SizedBox(width: AppSpacing.md),
-                  itemBuilder: (_, i) => _ReceiptPhoto(
-                    fileName: transaction.imagePaths[i],
-                  ),
-                ),
-              ),
-            ],
-
-            const SizedBox(height: AppSpacing.xxl),
-
-            // Action buttons
-            Row(
+      body: Stack(
+        children: [
+          const VxBackdrop(anchor: VxAuroraAnchor.center),
+          SafeArea(
+            child: Column(
               children: [
+                const VxPageHeader(title: 'Detalle'),
                 Expanded(
-                  child: _ActionButton(
-                    label: 'Editar',
-                    icon: Icons.edit_rounded,
-                    color: AppColors.petroleum,
-                    onTap: () => _openEdit(context),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: _ActionButton(
-                    label: 'Eliminar',
-                    icon: Icons.delete_outline_rounded,
-                    color: AppColors.negative,
-                    onTap: () => _deleteWithUndo(context, ref),
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.screenPadding,
+                      AppSpacing.lg,
+                      AppSpacing.screenPadding,
+                      AppSpacing.xxxl,
+                    ),
+                    children: [
+                      // ── Receipt head ─────────────────────────────────
+                      Center(
+                        child: Hero(
+                          tag: 'txn_icon_${t.id}',
+                          child: VxGlyph(
+                            sub?.icon ?? cat.icon,
+                            color: glyphColor,
+                            size: 80,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xl),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          amount,
+                          textAlign: TextAlign.center,
+                          style: AppTypography.hero.copyWith(
+                            fontSize: 48,
+                            height: 1.05,
+                            color: t.isIncome
+                                ? AppColors.positive
+                                : c.textPrimary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        t.merchant,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.headingM.copyWith(
+                          color: c.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${t.isIncome ? 'Ingreso' : 'Gasto'} · '
+                        '${_formatDate(t.date)}, '
+                        '${DateFormat('HH:mm').format(t.date)}',
+                        textAlign: TextAlign.center,
+                        style: AppTypography.bodyM.copyWith(
+                          color: c.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xxl),
+
+                      // ── Details ─────────────────────────────────────
+                      VxGlass(
+                        child: Column(
+                          children: [
+                            VxInfoRow(
+                              leading: VxGlyph(
+                                cat.icon,
+                                color: cat.color,
+                                size: 30,
+                              ),
+                              label: 'Categoría',
+                              value: cat.name,
+                            ),
+                            if (sub != null) ...[
+                              const VxRowDivider(indent: 62),
+                              VxInfoRow(
+                                leading: VxGlyph(
+                                  sub.icon,
+                                  color: glyphColor,
+                                  size: 30,
+                                ),
+                                label: 'Subcategoría',
+                                value: sub.name,
+                              ),
+                            ],
+                            if (account != null) ...[
+                              const VxRowDivider(indent: 62),
+                              VxInfoRow(
+                                leading: VxGlyph(
+                                  account.icon.iconData,
+                                  color: account.color,
+                                  size: 30,
+                                ),
+                                label: 'Cuenta',
+                                value: account.name,
+                              ),
+                            ],
+                            const VxRowDivider(),
+                            VxInfoRow(
+                              label: 'Fecha',
+                              value: DateFormat(
+                                "EEEE d 'de' MMMM yyyy",
+                                'es',
+                              ).format(t.date),
+                            ),
+                            const VxRowDivider(),
+                            VxInfoRow(
+                              label: 'Hora',
+                              value: DateFormat('HH:mm').format(t.date),
+                            ),
+                            if (t.note != null && t.note!.isNotEmpty) ...[
+                              const VxRowDivider(),
+                              VxInfoRow(
+                                label: 'Nota',
+                                value: t.note!,
+                                multiline: true,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+
+                      // ── Photos ──────────────────────────────────────
+                      if (t.imagePaths.isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.xxl),
+                        const VxSectionHeader(title: 'Fotos adjuntas'),
+                        const SizedBox(height: AppSpacing.md),
+                        SizedBox(
+                          height: 88,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: t.imagePaths.length,
+                            separatorBuilder: (_, i) =>
+                                const SizedBox(width: AppSpacing.md),
+                            itemBuilder: (_, i) =>
+                                _ReceiptPhoto(fileName: t.imagePaths[i]),
+                          ),
+                        ),
+                      ],
+
+                      const SizedBox(height: AppSpacing.xxl),
+
+                      // ── Actions ─────────────────────────────────────
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _GlassAction(
+                              label: 'Editar',
+                              icon: Icons.edit_rounded,
+                              color: c.textPrimary,
+                              onTap: () => _openEdit(context, t),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.md),
+                          Expanded(
+                            child: _GlassAction(
+                              label: 'Eliminar',
+                              icon: Icons.delete_outline_rounded,
+                              color: AppColors.negative,
+                              onTap: () => _deleteWithUndo(context, ref, t),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
-
-            const SizedBox(height: AppSpacing.xxl),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
-  void _openEdit(BuildContext context) {
+  void _openEdit(BuildContext context, Transaction t) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => AddTransactionSheet(existing: transaction),
+      builder: (_) => AddTransactionSheet(existing: t),
     );
   }
 
-  void _deleteWithUndo(BuildContext context, WidgetRef ref) {
+  void _deleteWithUndo(BuildContext context, WidgetRef ref, Transaction t) {
     Haptics.mediumImpact();
     final messenger = ScaffoldMessenger.of(context);
     final notifier = ref.read(transactionsProvider.notifier);
     final c = context.colors;
-    final deleted = transaction;
 
-    notifier.delete(deleted);
+    notifier.delete(t);
     Navigator.of(context).pop();
 
     messenger.showSnackBar(
       SnackBar(
         content: Text(
-          '"${deleted.merchant}" eliminada',
+          '"${t.merchant}" eliminada',
           style: AppTypography.labelM.copyWith(color: c.textPrimary),
         ),
         action: SnackBarAction(
           label: 'Deshacer',
-          textColor: AppColors.emerald,
-          onPressed: () => notifier.add(deleted),
+          textColor: AppColors.accent,
+          onPressed: () => notifier.add(t),
         ),
         backgroundColor: c.card,
         behavior: SnackBarBehavior.floating,
@@ -318,6 +292,55 @@ class TransactionDetailPage extends ConsumerWidget {
   }
 }
 
+/// Glass pill action of the receipt (Editar / Eliminar).
+class _GlassAction extends StatelessWidget {
+  const _GlassAction({
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return VxPressable(
+      onTap: () {
+        Haptics.lightImpact();
+        onTap();
+      },
+      scale: 0.96,
+      semanticLabel: label,
+      child: VxGlass(
+        role: VxGlassRole.control,
+        radius: AppRadii.pill,
+        shadow: false,
+        child: SizedBox(
+          height: 52,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: color, size: 18),
+              const SizedBox(width: AppSpacing.sm),
+              Text(
+                label,
+                style: AppTypography.labelL.copyWith(
+                  color: color,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 // ── Receipt photo (thumbnail + visor a pantalla completa) ─────────────────────
 
 class _ReceiptPhoto extends StatelessWidget {
@@ -334,11 +357,14 @@ class _ReceiptPhoto extends StatelessWidget {
         height: 88,
         decoration: BoxDecoration(
           color: c.glass,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppRadii.md),
           border: Border.all(color: c.glassBorder, width: 0.5),
         ),
-        child: Icon(Icons.image_not_supported_outlined,
-            size: 22, color: c.textTertiary),
+        child: Icon(
+          Icons.image_not_supported_outlined,
+          size: 22,
+          color: c.textTertiary,
+        ),
       );
     }
     return GestureDetector(
@@ -361,7 +387,7 @@ class _ReceiptPhoto extends StatelessWidget {
           width: 88,
           height: 88,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(AppRadii.md),
             border: Border.all(color: c.glassBorder, width: 0.5),
           ),
           clipBehavior: Clip.antiAlias,
@@ -370,9 +396,10 @@ class _ReceiptPhoto extends StatelessWidget {
             fit: BoxFit.cover,
             cacheWidth: 264,
             errorBuilder: (_, e, st) => Icon(
-                Icons.broken_image_outlined,
-                size: 22,
-                color: c.textTertiary),
+              Icons.broken_image_outlined,
+              size: 22,
+              color: c.textTertiary,
+            ),
           ),
         ),
       ),
@@ -407,259 +434,18 @@ class _FullScreenPhoto extends StatelessWidget {
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.12),
+                    color: context.colors.ink(0.12),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.close_rounded,
-                      size: 20, color: Colors.white),
+                  child: const Icon(
+                    Icons.close_rounded,
+                    size: 20,
+                    color: Colors.white,
+                  ),
                 ),
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── More menu ─────────────────────────────────────────────────────────────────
-
-class _MoreMenuButton extends ConsumerWidget {
-  const _MoreMenuButton({required this.transaction, required this.account});
-
-  final Transaction transaction;
-  final Account? account;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
-    return PopupMenuButton<String>(
-      color: c.cardElevated,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-      ),
-      icon: Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-          color: c.glassMedium,
-          shape: BoxShape.circle,
-        ),
-        child: Icon(
-          Icons.more_horiz_rounded,
-          color: c.textSecondary,
-          size: 20,
-        ),
-      ),
-      onSelected: (v) {
-        if (v == 'edit') {
-          showModalBottomSheet(
-            context: context,
-            isScrollControlled: true,
-            backgroundColor: Colors.transparent,
-            builder: (_) => AddTransactionSheet(existing: transaction),
-          );
-        } else if (v == 'delete') {
-          Haptics.mediumImpact();
-          final messenger = ScaffoldMessenger.of(context);
-          final notifier = ref.read(transactionsProvider.notifier);
-          final c = context.colors;
-          final deleted = transaction;
-
-          notifier.delete(deleted);
-          Navigator.of(context).pop();
-
-          messenger.showSnackBar(
-            SnackBar(
-              content: Text(
-                '"${deleted.merchant}" eliminada',
-                style: AppTypography.labelM.copyWith(color: c.textPrimary),
-              ),
-              action: SnackBarAction(
-                label: 'Deshacer',
-                textColor: AppColors.emerald,
-                onPressed: () => notifier.add(deleted),
-              ),
-              backgroundColor: c.card,
-              behavior: SnackBarBehavior.floating,
-              duration: const Duration(seconds: 5),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-              ),
-            ),
-          );
-        }
-      },
-      itemBuilder: (_) => [
-        PopupMenuItem(
-          value: 'edit',
-          child: Row(children: [
-            Icon(Icons.edit_rounded, color: c.textSecondary, size: 18),
-            const SizedBox(width: 10),
-            Text('Editar',
-                style: TextStyle(color: c.textPrimary, fontSize: 14)),
-          ]),
-        ),
-        const PopupMenuItem(
-          value: 'delete',
-          child: Row(children: [
-            Icon(Icons.delete_outline_rounded,
-                color: AppColors.negative, size: 18),
-            SizedBox(width: 10),
-            Text('Eliminar',
-                style: TextStyle(color: AppColors.negative, fontSize: 14)),
-          ]),
-        ),
-      ],
-    );
-  }
-}
-
-// ── Detail row ────────────────────────────────────────────────────────────────
-
-class _DetailRow extends StatelessWidget {
-  const _DetailRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-    this.valueColor,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-  final Color? valueColor;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.lg,
-        vertical: AppSpacing.md,
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: context.colors.glassMedium,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, color: context.colors.textSecondary, size: 17),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Text(
-            label,
-            style: AppTypography.bodyM.copyWith(
-              color: context.colors.textSecondary,
-            ),
-          ),
-          const Spacer(),
-          Text(
-            value,
-            style: AppTypography.labelL.copyWith(
-              color: valueColor ?? context.colors.textPrimary,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Divider extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Divider(
-      height: 1,
-      thickness: 0.5,
-      indent: AppSpacing.lg,
-      endIndent: AppSpacing.lg,
-      color: context.colors.glassBorder,
-    );
-  }
-}
-
-// ── Action button ─────────────────────────────────────────────────────────────
-
-class _ActionButton extends StatefulWidget {
-  const _ActionButton({
-    required this.label,
-    required this.icon,
-    required this.color,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final Color color;
-  final VoidCallback onTap;
-
-  @override
-  State<_ActionButton> createState() => _ActionButtonState();
-}
-
-class _ActionButtonState extends State<_ActionButton>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _press;
-
-  @override
-  void initState() {
-    super.initState();
-    _press = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 100),
-      lowerBound: 0.94,
-      upperBound: 1.0,
-      value: 1.0,
-    );
-  }
-
-  @override
-  void dispose() {
-    _press.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTapDown: (_) {
-        _press.reverse();
-        Haptics.lightImpact();
-      },
-      onTapUp: (_) => _press.forward(),
-      onTapCancel: () => _press.forward(),
-      onTap: widget.onTap,
-      child: ScaleTransition(
-        scale: _press,
-        child: Container(
-          height: 52,
-          decoration: BoxDecoration(
-            color: widget.color.withValues(alpha: 0.10),
-            borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-            border: Border.all(
-              color: widget.color.withValues(alpha: 0.25),
-            ),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(widget.icon, color: widget.color, size: 18),
-              const SizedBox(width: AppSpacing.sm),
-              Text(
-                widget.label,
-                style: TextStyle(
-                  color: widget.color,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: -0.2,
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );

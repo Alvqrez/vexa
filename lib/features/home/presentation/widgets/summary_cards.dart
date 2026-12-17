@@ -9,139 +9,158 @@ import '../../../../core/providers/settings_provider.dart';
 import '../providers/home_provider.dart';
 import '../../domain/models/transaction.dart';
 import '../pages/all_transactions_page.dart';
+import '../../../../shared/design_system/vx_components.dart';
+import '../../../../shared/navigation/app_tabs.dart';
+import '../../../investments/data/market_data/market_data.dart'
+    show QuoteFreshness;
+import '../../../investments/presentation/providers/investments_providers.dart';
+import '../../../investments/presentation/widgets/investment_widgets.dart'
+    show provenanceFor;
 
-// ── Total balance ─────────────────────────────────────────────────────────────
+// ── Total balance / net worth ─────────────────────────────────────────────────
 
+/// Home hero. Shows cash balance; once the user has investment accounts it
+/// becomes net worth (cash + investments) with the breakdown and the
+/// provenance of the investment figure underneath, so an estimated or
+/// partially-priced portfolio is never presented as an exact number.
 class SummaryBalanceCard extends ConsumerWidget {
   const SummaryBalanceCard({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
-    final balance = ref.watch(totalBalanceProvider);
+    final worth = ref.watch(netWorthProvider);
     final currency = ref.watch(currencySymbolProvider);
-    final pct = ref.watch(monthOverMonthProvider);
+    final hidden = ref.watch(hideAmountsProvider);
+    final hasInvestments = worth.investments != null;
 
-    // Ambient glow color driven by MoM trend
-    final glowColor = pct == null
-        ? AppColors.petroleum
-        : pct >= 0
-            ? AppColors.emerald
-            : AppColors.negative;
-
-    return Stack(
-      clipBehavior: Clip.none,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        // Ambient orb — sits behind the balance number
-        Positioned(
-          top: -50,
-          left: -70,
-          child: IgnorePointer(
-            child: Container(
-              width: 240,
-              height: 240,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(colors: [
-                  glowColor.withValues(alpha: 0.14),
-                  Colors.transparent,
-                ]),
+        Text(
+          hasInvestments ? 'PATRIMONIO' : 'SALDO TOTAL',
+          style: AppTypography.eyebrow.copyWith(color: c.textTertiary),
+        ),
+        const SizedBox(height: 10),
+        AnimatedNumber(
+          value: hasInvestments ? worth.total : worth.cash,
+          style: AppTypography.displayL.copyWith(color: c.textPrimary),
+          prefix: currency,
+          duration: const Duration(milliseconds: 900),
+          showChangeBadge: true,
+          animate: ref.watch(animationsEnabledProvider),
+          hidden: hidden,
+        ),
+        if (hasInvestments) ...[
+          const SizedBox(height: AppSpacing.md),
+          _NetWorthBreakdown(worth: worth),
+        ],
+        const SizedBox(height: AppSpacing.md),
+        const _MonthBadge(),
+      ],
+    );
+  }
+}
+
+class _NetWorthBreakdown extends ConsumerWidget {
+  const _NetWorthBreakdown({required this.worth});
+  final NetWorth worth;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final freshness = ref.watch(portfolioProvider).valueOrNull?.worstFreshness;
+    final DataProvenance provenance;
+    String? provenanceLabel;
+    if (worth.investmentsPartial) {
+      provenance = DataProvenance.estimated;
+      provenanceLabel = 'Parcial';
+    } else if (freshness == QuoteFreshness.stale) {
+      provenance = DataProvenance.stale;
+    } else if (worth.investmentsEstimated) {
+      provenance = DataProvenance.estimated;
+    } else {
+      provenance = provenanceFor(freshness);
+    }
+    final labelStyle = AppTypography.labelS.copyWith(color: c.textTertiary);
+    final valueStyle = AppTypography.amountS.copyWith(color: c.textSecondary);
+
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Efectivo', style: labelStyle),
+              const SizedBox(height: 2),
+              VxAmount(worth.cash, style: valueStyle),
+            ],
+          ),
+        ),
+        Expanded(
+          child: Semantics(
+            button: true,
+            label: 'Ver inversiones',
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => ref.read(selectedNavIndexProvider.notifier).state =
+                  AppTab.investments,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text('Inversiones', style: labelStyle),
+                      const SizedBox(width: 6),
+                      VxProvenanceBadge(provenance, label: provenanceLabel),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  VxAmount(worth.investments ?? 0, style: valueStyle),
+                ],
               ),
             ),
           ),
-        ),
-
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Label row with glowing dot
-            Row(
-              children: [
-                Container(
-                  width: 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: AppColors.emerald,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.emerald.withValues(alpha: 0.60),
-                        blurRadius: 8,
-                        spreadRadius: 2,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 7),
-                Text(
-                  'SALDO TOTAL',
-                  style: AppTypography.eyebrow.copyWith(
-                    color: c.textTertiary,
-                  ),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 10),
-
-            AnimatedNumber(
-              value: balance,
-              style: AppTypography.displayL.copyWith(color: c.textPrimary),
-              prefix: currency,
-              duration: const Duration(milliseconds: 1400),
-              showChangeBadge: true,
-              hidden: ref.watch(hideAmountsProvider),
-            ),
-
-            const SizedBox(height: 10),
-            _MonthBadge(),
-          ],
         ),
       ],
     );
   }
 }
 
-// ── Month-over-month badge ────────────────────────────────────────────────────
+// ── Income month-over-month badge ─────────────────────────────────────────────
 
 class _MonthBadge extends ConsumerWidget {
+  const _MonthBadge();
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final pct = ref.watch(monthOverMonthProvider);
     if (pct == null) return const SizedBox.shrink();
 
     final isUp = pct >= 0;
-    final color = isUp ? AppColors.emerald : AppColors.negative;
-    final sign = isUp ? '+' : '';
-    final label = '$sign${pct.toStringAsFixed(1)}% vs el mes anterior';
+    final color = isUp ? AppColors.positive : AppColors.negative;
+    final sign = isUp ? '+' : '−';
+    // This is income, not balance: say so. Same day-span on both sides.
+    final label =
+        'Ingresos $sign${pct.abs().toStringAsFixed(1)}% vs. mismo periodo del mes anterior';
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(AppSpacing.pillRadius),
-        border: Border.all(color: color.withValues(alpha: 0.28), width: 0.5),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            isUp ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
-            size: 11,
-            color: color,
-          ),
-          const SizedBox(width: 4),
-          Text(
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          isUp ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
+          size: 12,
+          color: color,
+        ),
+        const SizedBox(width: 4),
+        Flexible(
+          child: Text(
             label,
-            style: AppTypography.labelS.copyWith(
-              color: color,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.2,
-            ),
+            style: AppTypography.labelS.copyWith(color: color),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -213,7 +232,9 @@ class _SummaryCard extends StatelessWidget {
 
     return GestureDetector(
       onTap: () => Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => AllTransactionsPage(typeFilter: type)),
+        MaterialPageRoute(
+          builder: (_) => AllTransactionsPage(typeFilter: type),
+        ),
       ),
       child: Container(
         padding: const EdgeInsets.all(2.5),
@@ -228,10 +249,7 @@ class _SummaryCard extends StatelessWidget {
               color.withValues(alpha: 0.01),
             ],
           ),
-          border: Border.all(
-            color: color.withValues(alpha: 0.22),
-            width: 0.8,
-          ),
+          border: Border.all(color: color.withValues(alpha: 0.22), width: 0.8),
         ),
         child: Container(
           padding: const EdgeInsets.all(AppSpacing.lg),
@@ -258,7 +276,7 @@ class _SummaryCard extends StatelessWidget {
                           color.withValues(alpha: 0.14),
                         ],
                       ),
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(AppRadii.sm),
                     ),
                     child: Icon(icon, size: 15, color: color),
                   ),

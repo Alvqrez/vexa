@@ -27,18 +27,23 @@ const IsarAccountSchema = CollectionSchema(
       name: r'balance',
       type: IsarType.double,
     ),
-    r'colorValue': PropertySchema(
+    r'balanceCents': PropertySchema(
       id: 2,
+      name: r'balanceCents',
+      type: IsarType.long,
+    ),
+    r'colorValue': PropertySchema(
+      id: 3,
       name: r'colorValue',
       type: IsarType.long,
     ),
     r'iconStr': PropertySchema(
-      id: 3,
+      id: 4,
       name: r'iconStr',
       type: IsarType.string,
     ),
     r'name': PropertySchema(
-      id: 4,
+      id: 5,
       name: r'name',
       type: IsarType.string,
     )
@@ -91,9 +96,10 @@ void _isarAccountSerialize(
 ) {
   writer.writeString(offsets[0], object.accountId);
   writer.writeDouble(offsets[1], object.balance);
-  writer.writeLong(offsets[2], object.colorValue);
-  writer.writeString(offsets[3], object.iconStr);
-  writer.writeString(offsets[4], object.name);
+  writer.writeLong(offsets[2], object.balanceCents);
+  writer.writeLong(offsets[3], object.colorValue);
+  writer.writeString(offsets[4], object.iconStr);
+  writer.writeString(offsets[5], object.name);
 }
 
 IsarAccount _isarAccountDeserialize(
@@ -105,10 +111,11 @@ IsarAccount _isarAccountDeserialize(
   final object = IsarAccount();
   object.accountId = reader.readString(offsets[0]);
   object.balance = reader.readDouble(offsets[1]);
-  object.colorValue = reader.readLong(offsets[2]);
-  object.iconStr = reader.readString(offsets[3]);
+  object.balanceCents = reader.readLongOrNull(offsets[2]);
+  object.colorValue = reader.readLong(offsets[3]);
+  object.iconStr = reader.readString(offsets[4]);
   object.id = id;
-  object.name = reader.readString(offsets[4]);
+  object.name = reader.readString(offsets[5]);
   return object;
 }
 
@@ -124,10 +131,12 @@ P _isarAccountDeserializeProp<P>(
     case 1:
       return (reader.readDouble(offset)) as P;
     case 2:
-      return (reader.readLong(offset)) as P;
+      return (reader.readLongOrNull(offset)) as P;
     case 3:
-      return (reader.readString(offset)) as P;
+      return (reader.readLong(offset)) as P;
     case 4:
+      return (reader.readString(offset)) as P;
+    case 5:
       return (reader.readString(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -522,6 +531,80 @@ extension IsarAccountQueryFilter
         upper: upper,
         includeUpper: includeUpper,
         epsilon: epsilon,
+      ));
+    });
+  }
+
+  QueryBuilder<IsarAccount, IsarAccount, QAfterFilterCondition>
+      balanceCentsIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNull(
+        property: r'balanceCents',
+      ));
+    });
+  }
+
+  QueryBuilder<IsarAccount, IsarAccount, QAfterFilterCondition>
+      balanceCentsIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNotNull(
+        property: r'balanceCents',
+      ));
+    });
+  }
+
+  QueryBuilder<IsarAccount, IsarAccount, QAfterFilterCondition>
+      balanceCentsEqualTo(int? value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'balanceCents',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<IsarAccount, IsarAccount, QAfterFilterCondition>
+      balanceCentsGreaterThan(
+    int? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'balanceCents',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<IsarAccount, IsarAccount, QAfterFilterCondition>
+      balanceCentsLessThan(
+    int? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'balanceCents',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<IsarAccount, IsarAccount, QAfterFilterCondition>
+      balanceCentsBetween(
+    int? lower,
+    int? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'balanceCents',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
       ));
     });
   }
@@ -933,6 +1016,19 @@ extension IsarAccountQuerySortBy
     });
   }
 
+  QueryBuilder<IsarAccount, IsarAccount, QAfterSortBy> sortByBalanceCents() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'balanceCents', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarAccount, IsarAccount, QAfterSortBy>
+      sortByBalanceCentsDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'balanceCents', Sort.desc);
+    });
+  }
+
   QueryBuilder<IsarAccount, IsarAccount, QAfterSortBy> sortByColorValue() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'colorValue', Sort.asc);
@@ -993,6 +1089,19 @@ extension IsarAccountQuerySortThenBy
   QueryBuilder<IsarAccount, IsarAccount, QAfterSortBy> thenByBalanceDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'balance', Sort.desc);
+    });
+  }
+
+  QueryBuilder<IsarAccount, IsarAccount, QAfterSortBy> thenByBalanceCents() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'balanceCents', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarAccount, IsarAccount, QAfterSortBy>
+      thenByBalanceCentsDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'balanceCents', Sort.desc);
     });
   }
 
@@ -1060,6 +1169,12 @@ extension IsarAccountQueryWhereDistinct
     });
   }
 
+  QueryBuilder<IsarAccount, IsarAccount, QDistinct> distinctByBalanceCents() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'balanceCents');
+    });
+  }
+
   QueryBuilder<IsarAccount, IsarAccount, QDistinct> distinctByColorValue() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'colorValue');
@@ -1098,6 +1213,12 @@ extension IsarAccountQueryProperty
   QueryBuilder<IsarAccount, double, QQueryOperations> balanceProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'balance');
+    });
+  }
+
+  QueryBuilder<IsarAccount, int?, QQueryOperations> balanceCentsProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'balanceCents');
     });
   }
 

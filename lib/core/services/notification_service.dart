@@ -11,8 +11,10 @@ abstract final class NotificationService {
 
   static const _idDailyTip = 1;
   static const _idLogReminder = 2;
-  static const _idBudgetBase = 10000; // Reservar rango [10000-10999] para budgets
-  static const _idSubsBase = 20000;   // Reservar rango [20000-20999] para suscripciones
+  static const _idBudgetBase =
+      10000; // Reservar rango [10000-10999] para budgets
+  static const _idSubsBase =
+      20000; // Reservar rango [20000-20999] para suscripciones
 
   static Future<void> init() async {
     if (_initialized) return;
@@ -35,11 +37,14 @@ abstract final class NotificationService {
   /// Requests iOS notification permissions. Safe to call on Android (no-op).
   /// Returns true if permissions were granted.
   static Future<bool> requestPermissions() async {
+    if (!_initialized) return false;
     final granted = await _plugin
         .resolvePlatformSpecificImplementation<
-            IOSFlutterLocalNotificationsPlugin>()
+          IOSFlutterLocalNotificationsPlugin
+        >()
         ?.requestPermissions(alert: true, badge: true, sound: true);
-    return granted ?? true; // true on Android (permissions declared in manifest)
+    return granted ??
+        true; // true on Android (permissions declared in manifest)
   }
 
   static AndroidNotificationDetails get _androidDetails =>
@@ -69,10 +74,16 @@ abstract final class NotificationService {
   ];
 
   static Future<void> scheduleDailyTip() async {
+    if (!_initialized) return; // plugin unavailable (init failed / tests)
     await _plugin.cancel(_idDailyTip);
     final now = tz.TZDateTime.now(tz.local);
     var scheduled = tz.TZDateTime(
-        tz.local, now.year, now.month, now.day, 9); // 9 AM
+      tz.local,
+      now.year,
+      now.month,
+      now.day,
+      9,
+    ); // 9 AM
     if (scheduled.isBefore(now)) {
       scheduled = scheduled.add(const Duration(days: 1));
     }
@@ -92,6 +103,7 @@ abstract final class NotificationService {
   }
 
   static Future<void> cancelDailyTip() async {
+    if (!_initialized) return; // plugin unavailable (init failed / tests)
     await _plugin.cancel(_idDailyTip);
   }
 
@@ -99,10 +111,16 @@ abstract final class NotificationService {
 
   /// Recordatorio diario a las 21:00 para registrar los gastos del día.
   static Future<void> scheduleLogReminder() async {
+    if (!_initialized) return; // plugin unavailable (init failed / tests)
     await _plugin.cancel(_idLogReminder);
     final now = tz.TZDateTime.now(tz.local);
-    var scheduled =
-        tz.TZDateTime(tz.local, now.year, now.month, now.day, 21); // 9 PM
+    var scheduled = tz.TZDateTime(
+      tz.local,
+      now.year,
+      now.month,
+      now.day,
+      21,
+    ); // 9 PM
     if (scheduled.isBefore(now)) {
       scheduled = scheduled.add(const Duration(days: 1));
     }
@@ -120,6 +138,7 @@ abstract final class NotificationService {
   }
 
   static Future<void> cancelLogReminder() async {
+    if (!_initialized) return; // plugin unavailable (init failed / tests)
     await _plugin.cancel(_idLogReminder);
   }
 
@@ -130,15 +149,11 @@ abstract final class NotificationService {
     required int daysLeft,
     required int index,
   }) async {
+    if (!_initialized) return;
     final body = daysLeft == 0
         ? '¡Vence hoy! Revisa tu cuenta.'
         : 'Vence en $daysLeft día${daysLeft == 1 ? '' : 's'}.';
-    await _plugin.show(
-      _idSubsBase + (index % 99),
-      '📅 $name',
-      body,
-      _details,
-    );
+    await _plugin.show(_idSubsBase + (index % 99), '📅 $name', body, _details);
   }
 
   // ── Budget alert (≥ 80 %) ────────────────────────────────────────────────────
@@ -148,6 +163,7 @@ abstract final class NotificationService {
     required int percent,
     required int index,
   }) async {
+    if (!_initialized) return;
     final emoji = percent >= 100 ? '🚨' : '⚠️';
     final body = percent >= 100
         ? 'Superaste el límite de $categoryName.'

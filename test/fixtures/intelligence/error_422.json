@@ -1,0 +1,6 @@
+{
+  "status": 422,
+  "body": {
+    "detail": "horizon_days must be one of (1, 7, 30)"
+  }
+}

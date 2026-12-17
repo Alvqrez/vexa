@@ -6,20 +6,20 @@ enum VexaScoreLevel { atRisk, building, stable, solid, elite }
 
 extension VexaScoreLevelX on VexaScoreLevel {
   String get label => switch (this) {
-        VexaScoreLevel.atRisk => 'En riesgo',
-        VexaScoreLevel.building => 'En construcción',
-        VexaScoreLevel.stable => 'Estable',
-        VexaScoreLevel.solid => 'Sólido',
-        VexaScoreLevel.elite => 'Élite',
-      };
+    VexaScoreLevel.atRisk => 'En riesgo',
+    VexaScoreLevel.building => 'En construcción',
+    VexaScoreLevel.stable => 'Estable',
+    VexaScoreLevel.solid => 'Sólido',
+    VexaScoreLevel.elite => 'Élite',
+  };
 
   Color get color => switch (this) {
-        VexaScoreLevel.atRisk => AppColors.negative,
-        VexaScoreLevel.building => AppColors.warning,
-        VexaScoreLevel.stable => AppColors.petroleumLight,
-        VexaScoreLevel.solid => AppColors.emerald,
-        VexaScoreLevel.elite => AppColors.emerald,
-      };
+    VexaScoreLevel.atRisk => AppColors.negative,
+    VexaScoreLevel.building => AppColors.warning,
+    VexaScoreLevel.stable => AppColors.petroleumLight,
+    VexaScoreLevel.solid => AppColors.emerald,
+    VexaScoreLevel.elite => AppColors.emerald,
+  };
 }
 
 /// Score financiero integral (0–100) calculado localmente a partir de:
@@ -47,12 +47,12 @@ class VexaScore {
   VexaScoreLevel get level => score >= 90
       ? VexaScoreLevel.elite
       : score >= 75
-          ? VexaScoreLevel.solid
-          : score >= 60
-              ? VexaScoreLevel.stable
-              : score >= 40
-                  ? VexaScoreLevel.building
-                  : VexaScoreLevel.atRisk;
+      ? VexaScoreLevel.solid
+      : score >= 60
+      ? VexaScoreLevel.stable
+      : score >= 40
+      ? VexaScoreLevel.building
+      : VexaScoreLevel.atRisk;
 
   /// El factor más débil, para explicar qué mejorar primero.
   ({String name, double value, String advice}) get weakestFactor {
@@ -60,27 +60,28 @@ class VexaScore {
       (
         name: 'Ahorro',
         value: savingsScore,
-        advice: 'Aparta al menos el 20% de tus ingresos cada mes.'
+        advice: 'Aparta al menos el 20% de tus ingresos cada mes.',
       ),
       (
         name: 'Presupuesto',
         value: budgetScore,
-        advice: 'Define límites por categoría y respétalos.'
+        advice: 'Define límites por categoría y respétalos.',
       ),
       (
         name: 'Consistencia',
         value: consistencyScore,
-        advice: 'Registra tus gastos con regularidad para ver el panorama real.'
+        advice:
+            'Registra tus gastos con regularidad para ver el panorama real.',
       ),
       (
         name: 'Control de excesos',
         value: excessScore,
-        advice: 'Evita días de gasto muy por encima de tu promedio.'
+        advice: 'Evita días de gasto muy por encima de tu promedio.',
       ),
       (
         name: 'Salud general',
         value: healthScore,
-        advice: 'Procura que tus ingresos superen tus gastos cada mes.'
+        advice: 'Procura que tus ingresos superen tus gastos cada mes.',
       ),
     ];
     factors.sort((a, b) => a.value.compareTo(b.value));

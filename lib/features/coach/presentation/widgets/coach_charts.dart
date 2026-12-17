@@ -15,6 +15,7 @@ import '../../../wallet/domain/models/wallet_category.dart';
 import '../../../wallet/domain/models/subcategory.dart';
 import '../../../wallet/presentation/providers/wallet_provider.dart';
 import '../../../wallet/presentation/providers/subcategories_provider.dart';
+import '../../../../shared/design_system/vx_components.dart';
 
 // Widgets de análisis financiero del Vexa Coach.
 // Migrados desde la antigua pestaña Análisis y reorganizados:
@@ -29,20 +30,9 @@ class SurfaceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: padding,
-      decoration: BoxDecoration(
-        color: context.colors.card,
-        borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-        border: Border.all(color: context.colors.glassBorder, width: 0.5),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.15),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+    return VxGlass(
+      radius: AppSpacing.cardRadius,
+      padding: padding ?? EdgeInsets.zero,
       child: child,
     );
   }
@@ -65,47 +55,41 @@ class CoachSectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppSpacing.cardRadiusL + 3),
-        color: c.glass,
-        border: Border.all(color: c.glassBorder, width: 0.5),
-      ),
-      child: Container(
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppSpacing.cardRadiusL),
-          color: c.cardElevated,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(title,
-                    style: AppTypography.headingS
-                        .copyWith(color: context.colors.textPrimary)),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: badgeColor.withValues(alpha: 0.12),
-                    borderRadius:
-                        BorderRadius.circular(AppSpacing.pillRadius),
+    return VxGlass(
+      radius: AppRadii.xl,
+      padding: const EdgeInsets.all(AppSpacing.xl),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.headingS.copyWith(
+                    color: context.colors.textPrimary,
                   ),
-                  child: Text(badge,
-                      style:
-                          AppTypography.eyebrow.copyWith(color: badgeColor)),
                 ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.xl),
-            child,
-          ],
-        ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: badgeColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(AppSpacing.pillRadius),
+                ),
+                child: Text(
+                  badge,
+                  style: AppTypography.eyebrow.copyWith(color: badgeColor),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          child,
+        ],
       ),
     );
   }
@@ -126,9 +110,11 @@ class CoachOverviewRow extends ConsumerWidget {
     final income = ref.watch(analysisIncomeProvider);
     final expenses = ref.watch(analysisExpensesProvider);
     final month = ref.watch(selectedAnalysisMonthProvider);
-    final savings = ref
-            .watch(savingsForMonthProvider(
-                (year: month.year, month: month.month)))
+    final savings =
+        ref
+            .watch(
+              savingsForMonthProvider((year: month.year, month: month.month)),
+            )
             .valueOrNull ??
         0.0;
     final currency = ref.watch(currencySymbolProvider);
@@ -167,11 +153,12 @@ class CoachOverviewRow extends ConsumerWidget {
 }
 
 class _StatTile extends StatelessWidget {
-  const _StatTile(
-      {required this.label,
-      required this.value,
-      required this.icon,
-      required this.color});
+  const _StatTile({
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.color,
+  });
   final String label;
   final String value;
   final IconData icon;
@@ -186,32 +173,29 @@ class _StatTile extends StatelessWidget {
         color: context.colors.glass,
         border: Border.all(color: context.colors.glassBorder, width: 0.5),
       ),
-      child: Container(
+      child: VxGlass(
+        radius: AppSpacing.cardRadius,
+        shadow: false,
         padding: const EdgeInsets.all(AppSpacing.md),
-        decoration: BoxDecoration(
-          color: context.colors.card,
-          borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(9),
-              ),
-              child: Icon(icon, size: 14, color: color),
-            ),
+            VxGlyph(icon, color: color, size: 30),
             const SizedBox(height: AppSpacing.md),
-            Text(value,
-                style: AppTypography.headingS.copyWith(
-                    color: context.colors.textPrimary, fontSize: 15)),
+            Text(
+              value,
+              style: AppTypography.headingS.copyWith(
+                color: context.colors.textPrimary,
+                fontSize: 15,
+              ),
+            ),
             const SizedBox(height: 2),
-            Text(label,
-                style: AppTypography.labelS
-                    .copyWith(color: context.colors.textTertiary)),
+            Text(
+              label,
+              style: AppTypography.labelS.copyWith(
+                color: context.colors.textTertiary,
+              ),
+            ),
           ],
         ),
       ),
@@ -233,7 +217,11 @@ class _CoachDailyHeatMapState extends ConsumerState<CoachDailyHeatMap> {
   double _selectedNet = 0;
 
   Color _cellColor(
-      BuildContext context, double net, bool hasData, double maxAbs) {
+    BuildContext context,
+    double net,
+    bool hasData,
+    double maxAbs,
+  ) {
     final c = context.colors;
     if (!hasData || net == 0) return c.glassMedium;
     final intensity = (net.abs() / maxAbs).clamp(0.12, 1.0);
@@ -289,13 +277,19 @@ class _CoachDailyHeatMapState extends ConsumerState<CoachDailyHeatMap> {
         children: [
           Row(
             children: headers
-                .map((h) => Expanded(
-                      child: Center(
-                        child: Text(h,
-                            style: AppTypography.labelS.copyWith(
-                                color: c.textTertiary, fontSize: 10)),
+                .map(
+                  (h) => Expanded(
+                    child: Center(
+                      child: Text(
+                        h,
+                        style: AppTypography.labelS.copyWith(
+                          color: c.textTertiary,
+                          fontSize: 10,
+                        ),
                       ),
-                    ))
+                    ),
+                  ),
+                )
                 .toList(),
           ),
           const SizedBox(height: 6),
@@ -314,7 +308,8 @@ class _CoachDailyHeatMapState extends ConsumerState<CoachDailyHeatMap> {
                         cells[row * 7 + col].$3,
                         maxAbs,
                       ),
-                      isSelected: cells[row * 7 + col].$1 != 0 &&
+                      isSelected:
+                          cells[row * 7 + col].$1 != 0 &&
                           _selectedDay == cells[row * 7 + col].$1,
                       onTap: cells[row * 7 + col].$1 == 0
                           ? null
@@ -346,11 +341,14 @@ class _CoachDailyHeatMapState extends ConsumerState<CoachDailyHeatMap> {
                     padding: const EdgeInsets.only(top: AppSpacing.lg),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.lg, vertical: AppSpacing.md),
+                        horizontal: AppSpacing.lg,
+                        vertical: AppSpacing.md,
+                      ),
                       decoration: BoxDecoration(
                         color: c.glass,
-                        borderRadius:
-                            BorderRadius.circular(AppSpacing.cardRadius),
+                        borderRadius: BorderRadius.circular(
+                          AppSpacing.cardRadius,
+                        ),
                         border: Border.all(color: c.glassBorder, width: 0.5),
                       ),
                       child: Row(
@@ -388,14 +386,16 @@ class _CoachDailyHeatMapState extends ConsumerState<CoachDailyHeatMap> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               _HeatLegendItem(
-                  color: AppColors.negative.withValues(alpha: 0.7),
-                  label: 'Gastos'),
+                color: AppColors.negative.withValues(alpha: 0.7),
+                label: 'Gastos',
+              ),
               const SizedBox(width: AppSpacing.lg),
               _HeatLegendItem(color: c.glassMedium, label: 'Sin datos'),
               const SizedBox(width: AppSpacing.lg),
               _HeatLegendItem(
-                  color: AppColors.positive.withValues(alpha: 0.7),
-                  label: 'Ingresos'),
+                color: AppColors.positive.withValues(alpha: 0.7),
+                label: 'Ingresos',
+              ),
             ],
           ),
         ],
@@ -433,10 +433,12 @@ class _DayCell extends StatelessWidget {
           duration: const Duration(milliseconds: 150),
           decoration: BoxDecoration(
             color: color,
-            borderRadius: BorderRadius.circular(5),
+            borderRadius: BorderRadius.circular(AppRadii.xs),
             border: isSelected
                 ? Border.all(
-                    color: c.textPrimary.withValues(alpha: 0.5), width: 1.5)
+                    color: c.textPrimary.withValues(alpha: 0.5),
+                    width: 1.5,
+                  )
                 : null,
           ),
           child: Center(
@@ -471,12 +473,18 @@ class _HeatLegendItem extends StatelessWidget {
           width: 10,
           height: 10,
           decoration: BoxDecoration(
-              color: color, borderRadius: BorderRadius.circular(3)),
+            color: color,
+            borderRadius: BorderRadius.circular(3),
+          ),
         ),
         const SizedBox(width: 5),
-        Text(label,
-            style: AppTypography.labelS
-                .copyWith(color: context.colors.textTertiary, fontSize: 10)),
+        Text(
+          label,
+          style: AppTypography.labelS.copyWith(
+            color: context.colors.textTertiary,
+            fontSize: 10,
+          ),
+        ),
       ],
     );
   }
@@ -506,15 +514,27 @@ class _CoachCategoryMonthlyBarsState
   static const double _chartH = 140.0;
   static const double _gapW = 8.0;
   static const _monthAbbrs = [
-    'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun',
-    'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic',
+    'Ene',
+    'Feb',
+    'Mar',
+    'Abr',
+    'May',
+    'Jun',
+    'Jul',
+    'Ago',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dic',
   ];
 
   @override
   void initState() {
     super.initState();
     _ctrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 1200));
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    );
     _progress = CurvedAnimation(parent: _ctrl, curve: AppCurves.spring);
     Future.delayed(const Duration(milliseconds: 400), () {
       if (mounted) _ctrl.forward();
@@ -580,7 +600,12 @@ class _CoachCategoryMonthlyBarsState
                                 child: Align(
                                   alignment: Alignment.bottomCenter,
                                   child: _buildBar(
-                                      ctx, monthData[i], maxTotal, walletCats, i),
+                                    ctx,
+                                    monthData[i],
+                                    maxTotal,
+                                    walletCats,
+                                    i,
+                                  ),
                                 ),
                               ),
                             ],
@@ -598,14 +623,14 @@ class _CoachCategoryMonthlyBarsState
                                 child: Text(
                                   _monthAbbrs[monthData[i].m.month - 1],
                                   style: AppTypography.labelS.copyWith(
-                                    color: monthData[i].m.month ==
-                                                anchor.month &&
+                                    color:
+                                        monthData[i].m.month == anchor.month &&
                                             monthData[i].m.year == anchor.year
                                         ? AppColors.emerald
                                         : c.textTertiary,
                                     fontSize: 10,
-                                    fontWeight: monthData[i].m.month ==
-                                                anchor.month &&
+                                    fontWeight:
+                                        monthData[i].m.month == anchor.month &&
                                             monthData[i].m.year == anchor.year
                                         ? FontWeight.w600
                                         : FontWeight.w400,
@@ -630,36 +655,38 @@ class _CoachCategoryMonthlyBarsState
                     padding: const EdgeInsets.only(top: AppSpacing.lg),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.lg, vertical: AppSpacing.md),
+                        horizontal: AppSpacing.lg,
+                        vertical: AppSpacing.md,
+                      ),
                       decoration: BoxDecoration(
                         color: c.glass,
-                        borderRadius:
-                            BorderRadius.circular(AppSpacing.cardRadius),
+                        borderRadius: BorderRadius.circular(
+                          AppSpacing.cardRadius,
+                        ),
                         border: Border.all(color: c.glassBorder, width: 0.5),
                       ),
                       child: Row(
                         children: [
-                          Container(
-                            width: 30,
-                            height: 30,
-                            decoration: BoxDecoration(
-                              color: _selCat!.color.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(9),
-                            ),
-                            child: Icon(_selCat!.icon,
-                                size: 14, color: _selCat!.color),
+                          VxGlyph(
+                            _selCat!.icon,
+                            color: _selCat!.color,
+                            size: 30,
                           ),
                           const SizedBox(width: AppSpacing.md),
                           Expanded(
-                            child: Text(_selCat!.name,
-                                style: AppTypography.labelM
-                                    .copyWith(color: c.textPrimary)),
+                            child: Text(
+                              _selCat!.name,
+                              style: AppTypography.labelM.copyWith(
+                                color: c.textPrimary,
+                              ),
+                            ),
                           ),
                           Text(
                             '-$currency${_selAmount.toStringAsFixed(2)}',
                             style: AppTypography.labelL.copyWith(
-                                color: AppColors.negative,
-                                fontWeight: FontWeight.w600),
+                              color: AppColors.negative,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ],
                       ),
@@ -682,7 +709,7 @@ class _CoachCategoryMonthlyBarsState
     final c = context.colors;
     if (data.total == 0 || maxTotal == 0) {
       return ClipRRect(
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(AppRadii.xs),
         child: Container(height: 4 * _progress.value, color: c.glassMedium),
       );
     }
@@ -691,7 +718,7 @@ class _CoachCategoryMonthlyBarsState
       ..sort((a, b) => b.value.compareTo(a.value));
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(AppRadii.xs),
       child: SizedBox(
         height: barH.clamp(4.0, _chartH),
         width: double.infinity,
@@ -741,8 +768,7 @@ class CoachCategoryPieChart extends ConsumerStatefulWidget {
       _CoachCategoryPieChartState();
 }
 
-class _CoachCategoryPieChartState
-    extends ConsumerState<CoachCategoryPieChart>
+class _CoachCategoryPieChartState extends ConsumerState<CoachCategoryPieChart>
     with SingleTickerProviderStateMixin {
   late AnimationController _ctrl;
   late Animation<double> _anim;
@@ -752,7 +778,9 @@ class _CoachCategoryPieChartState
   void initState() {
     super.initState();
     _ctrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 1000));
+      vsync: this,
+      duration: const Duration(milliseconds: 1000),
+    );
     _anim = CurvedAnimation(parent: _ctrl, curve: AppCurves.spring);
     Future.delayed(const Duration(milliseconds: 700), () {
       if (mounted) _ctrl.forward();
@@ -776,10 +804,7 @@ class _CoachCategoryPieChartState
     final entries = breakdown.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
     final resolved = entries
-        .map((e) => (
-              cat: resolveCategory(e.key, walletCats),
-              value: e.value,
-            ))
+        .map((e) => (cat: resolveCategory(e.key, walletCats), value: e.value))
         .toList();
 
     return CoachSectionCard(
@@ -802,9 +827,8 @@ class _CoachCategoryPieChartState
                   pieTouchData: PieTouchData(
                     touchCallback: (event, response) {
                       setState(() {
-                        _touchedIndex = response
-                                ?.touchedSection?.touchedSectionIndex ??
-                            -1;
+                        _touchedIndex =
+                            response?.touchedSection?.touchedSectionIndex ?? -1;
                       });
                     },
                   ),
@@ -854,15 +878,19 @@ class _CoachCategoryPieChartState
                       ),
                       const SizedBox(width: 6),
                       Expanded(
-                        child: Text(item.cat.name,
-                            style: AppTypography.labelS
-                                .copyWith(color: c.textSecondary)),
+                        child: Text(
+                          item.cat.name,
+                          style: AppTypography.labelS.copyWith(
+                            color: c.textSecondary,
+                          ),
+                        ),
                       ),
                       Text(
                         '${(pct * 100).toStringAsFixed(0)}%',
                         style: AppTypography.labelS.copyWith(
-                            color: c.textPrimary,
-                            fontWeight: FontWeight.w600),
+                          color: c.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ],
                   ),
@@ -897,12 +925,14 @@ class CoachCategoryBreakdown extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Por categoría',
-            style: AppTypography.headingS.copyWith(
-              color: context.colors.textPrimary,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.4,
-            )),
+        Text(
+          'Por categoría',
+          style: AppTypography.headingS.copyWith(
+            color: context.colors.textPrimary,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.4,
+          ),
+        ),
         const SizedBox(height: AppSpacing.md),
         SurfaceCard(
           padding: const EdgeInsets.all(AppSpacing.lg),
@@ -920,7 +950,8 @@ class CoachCategoryBreakdown extends ConsumerWidget {
                 if (i < entries.length - 1)
                   Padding(
                     padding: const EdgeInsets.symmetric(
-                        vertical: AppSpacing.md),
+                      vertical: AppSpacing.md,
+                    ),
                     child: Divider(
                       height: 1,
                       thickness: 0.5,
@@ -958,8 +989,7 @@ class _CatBar extends StatefulWidget {
   State<_CatBar> createState() => _CatBarState();
 }
 
-class _CatBarState extends State<_CatBar>
-    with SingleTickerProviderStateMixin {
+class _CatBarState extends State<_CatBar> with SingleTickerProviderStateMixin {
   late AnimationController _ctrl;
   late Animation<double> _anim;
   bool _expanded = false;
@@ -974,7 +1004,9 @@ class _CatBarState extends State<_CatBar>
   void initState() {
     super.initState();
     _ctrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 1200));
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    );
     _anim = CurvedAnimation(parent: _ctrl, curve: AppCurves.spring);
     Future.delayed(const Duration(milliseconds: 300), () {
       if (mounted) _ctrl.forward();
@@ -1032,15 +1064,7 @@ class _CatBarState extends State<_CatBar>
         children: [
           Row(
             children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: widget.category.surface,
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                child: Icon(widget.category.icon, size: 15, color: color),
-              ),
+              VxGlyph(widget.category.icon, color: color, size: 32),
               const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Column(
@@ -1051,25 +1075,32 @@ class _CatBarState extends State<_CatBar>
                       children: [
                         Row(
                           children: [
-                            Text(widget.category.name,
-                                style: AppTypography.labelM
-                                    .copyWith(color: c.textSecondary)),
+                            Text(
+                              widget.category.name,
+                              style: AppTypography.labelM.copyWith(
+                                color: c.textSecondary,
+                              ),
+                            ),
                             if (_hasSubData) ...[
                               const SizedBox(width: 4),
                               AnimatedRotation(
                                 turns: _expanded ? 0.5 : 0,
-                                duration:
-                                    const Duration(milliseconds: 200),
-                                child: Icon(Icons.expand_more_rounded,
-                                    size: 14, color: c.textTertiary),
+                                duration: const Duration(milliseconds: 200),
+                                child: Icon(
+                                  Icons.expand_more_rounded,
+                                  size: 14,
+                                  color: c.textTertiary,
+                                ),
                               ),
                             ],
                           ],
                         ),
                         Text(
-                            '${widget.currency}${widget.spent.toStringAsFixed(2)}',
-                            style: AppTypography.labelL
-                                .copyWith(color: c.textPrimary)),
+                          '${widget.currency}${widget.spent.toStringAsFixed(2)}',
+                          style: AppTypography.labelL.copyWith(
+                            color: c.textPrimary,
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 6),
@@ -1108,7 +1139,9 @@ class _CatBarState extends State<_CatBar>
                 ? const SizedBox(width: double.infinity)
                 : Padding(
                     padding: const EdgeInsets.only(
-                        left: 44, top: AppSpacing.sm),
+                      left: 44,
+                      top: AppSpacing.sm,
+                    ),
                     child: Builder(
                       builder: (_) {
                         final withSub = subEntries
@@ -1141,16 +1174,18 @@ class _CatBarState extends State<_CatBar>
                                   Expanded(
                                     child: Text(
                                       info.name,
-                                      style: AppTypography.labelS
-                                          .copyWith(color: c.textSecondary),
+                                      style: AppTypography.labelS.copyWith(
+                                        color: c.textSecondary,
+                                      ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
                                   Text(
                                     '${(subPct * 100).toStringAsFixed(0)}%',
-                                    style: AppTypography.labelS
-                                        .copyWith(color: c.textTertiary),
+                                    style: AppTypography.labelS.copyWith(
+                                      color: c.textTertiary,
+                                    ),
                                   ),
                                   const SizedBox(width: 8),
                                   Text(
@@ -1211,96 +1246,95 @@ class CoachTopSubcategoriesList extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.xl),
       child: CoachSectionCard(
-      title: 'Top subcategorías',
-      badge: DateFormat('MMMM', 'es').format(month),
-      badgeColor: AppColors.emerald,
-      child: Column(
-        children: [
-          for (final (i, item) in top.indexed)
-            Padding(
-              padding: EdgeInsets.only(
-                  bottom: i == top.length - 1 ? 0 : AppSpacing.md),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 18,
-                    child: Text(
-                      '${i + 1}',
-                      style: AppTypography.labelM.copyWith(
-                        color: c.textTertiary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      color: item.sub
-                          .effectiveColor(item.cat.color)
-                          .withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(9),
-                    ),
-                    child: Icon(item.sub.icon,
-                        size: 14,
-                        color: item.sub.effectiveColor(item.cat.color)),
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(item.sub.name,
-                            style: AppTypography.labelM
-                                .copyWith(color: c.textPrimary),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis),
-                        Text(item.cat.name,
-                            style: AppTypography.labelS
-                                .copyWith(color: c.textTertiary)),
-                      ],
-                    ),
-                  ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        '$currency${item.amount.toStringAsFixed(2)}',
+        title: 'Top subcategorías',
+        badge: DateFormat('MMMM', 'es').format(month),
+        badgeColor: AppColors.emerald,
+        child: Column(
+          children: [
+            for (final (i, item) in top.indexed)
+              Padding(
+                padding: EdgeInsets.only(
+                  bottom: i == top.length - 1 ? 0 : AppSpacing.md,
+                ),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 18,
+                      child: Text(
+                        '${i + 1}',
                         style: AppTypography.labelM.copyWith(
-                          color: c.textPrimary,
+                          color: c.textTertiary,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      const SizedBox(height: 3),
-                      SizedBox(
-                        width: 56,
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(3),
-                          child: Container(
-                            height: 3,
-                            color: item.sub
-                                .effectiveColor(item.cat.color)
-                                .withValues(alpha: 0.15),
-                            child: FractionallySizedBox(
-                              alignment: Alignment.centerLeft,
-                              widthFactor: maxAmount > 0
-                                  ? (item.amount / maxAmount)
-                                      .clamp(0.0, 1.0)
-                                  : 0,
-                              child: Container(
-                                color: item.sub
-                                    .effectiveColor(item.cat.color),
+                    ),
+                    VxGlyph(
+                      item.sub.icon,
+                      color: item.sub.effectiveColor(item.cat.color),
+                      size: 30,
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.sub.name,
+                            style: AppTypography.labelM.copyWith(
+                              color: c.textPrimary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          Text(
+                            item.cat.name,
+                            style: AppTypography.labelS.copyWith(
+                              color: c.textTertiary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          '$currency${item.amount.toStringAsFixed(2)}',
+                          style: AppTypography.labelM.copyWith(
+                            color: c.textPrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        SizedBox(
+                          width: 56,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(3),
+                            child: Container(
+                              height: 3,
+                              color: item.sub
+                                  .effectiveColor(item.cat.color)
+                                  .withValues(alpha: 0.15),
+                              child: FractionallySizedBox(
+                                alignment: Alignment.centerLeft,
+                                widthFactor: maxAmount > 0
+                                    ? (item.amount / maxAmount).clamp(0.0, 1.0)
+                                    : 0,
+                                child: Container(
+                                  color: item.sub.effectiveColor(
+                                    item.cat.color,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                ],
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ),
-        ],
+          ],
         ),
       ),
     );
@@ -1319,11 +1353,16 @@ class CoachTopSpendsList extends ConsumerWidget {
     final currency = ref.watch(currencySymbolProvider);
     final walletCats = ref.watch(walletCategoriesProvider);
     final m = ref.watch(selectedAnalysisMonthProvider);
-    final expenses = transactions
-        .where((t) =>
-            !t.isIncome && t.date.month == m.month && t.date.year == m.year)
-        .toList()
-      ..sort((a, b) => b.amount.compareTo(a.amount));
+    final expenses =
+        transactions
+            .where(
+              (t) =>
+                  !t.isIncome &&
+                  t.date.month == m.month &&
+                  t.date.year == m.year,
+            )
+            .toList()
+          ..sort((a, b) => b.amount.compareTo(a.amount));
     final top = expenses.take(4).toList();
 
     if (top.isEmpty) return const SizedBox.shrink();
@@ -1331,11 +1370,14 @@ class CoachTopSpendsList extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Mayores gastos',
-            style: AppTypography.headingS.copyWith(
-                color: c.textPrimary,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.4)),
+        Text(
+          'Mayores gastos',
+          style: AppTypography.headingS.copyWith(
+            color: c.textPrimary,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.4,
+          ),
+        ),
         const SizedBox(height: AppSpacing.md),
         SurfaceCard(
           child: Column(
@@ -1343,50 +1385,54 @@ class CoachTopSpendsList extends ConsumerWidget {
               for (int i = 0; i < top.length; i++) ...[
                 Padding(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.lg, vertical: AppSpacing.md),
+                    horizontal: AppSpacing.lg,
+                    vertical: AppSpacing.md,
+                  ),
                   child: Row(
                     children: [
-                      Builder(builder: (_) {
-                        final cat =
-                            resolveCategory(top[i].category, walletCats);
-                        return Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: cat.surface,
-                            borderRadius: BorderRadius.circular(11),
-                          ),
-                          child:
-                              Icon(cat.icon, size: 16, color: cat.color),
-                        );
-                      }),
+                      Builder(
+                        builder: (_) {
+                          final cat = resolveCategory(
+                            top[i].category,
+                            walletCats,
+                          );
+                          return VxGlyph(cat.icon, color: cat.color, size: 36);
+                        },
+                      ),
                       const SizedBox(width: AppSpacing.md),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(top[i].merchant,
-                                style: AppTypography.labelL
-                                    .copyWith(color: c.textPrimary)),
                             Text(
-                                resolveCategory(
-                                        top[i].category, walletCats)
-                                    .name,
-                                style: AppTypography.labelS
-                                    .copyWith(color: c.textTertiary)),
+                              top[i].merchant,
+                              style: AppTypography.labelL.copyWith(
+                                color: c.textPrimary,
+                              ),
+                            ),
+                            Text(
+                              resolveCategory(top[i].category, walletCats).name,
+                              style: AppTypography.labelS.copyWith(
+                                color: c.textTertiary,
+                              ),
+                            ),
                           ],
                         ),
                       ),
-                      Text('-$currency${top[i].amount.toStringAsFixed(2)}',
-                          style: AppTypography.labelL
-                              .copyWith(color: AppColors.negative)),
+                      Text(
+                        '-$currency${top[i].amount.toStringAsFixed(2)}',
+                        style: AppTypography.labelL.copyWith(
+                          color: AppColors.negative,
+                        ),
+                      ),
                     ],
                   ),
                 ),
                 if (i < top.length - 1)
                   Padding(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md),
+                      horizontal: AppSpacing.md,
+                    ),
                     child: Divider(
                       height: 1,
                       thickness: 0.5,
@@ -1413,9 +1459,11 @@ class CoachInterpretCard extends ConsumerWidget {
     final income = ref.watch(analysisIncomeProvider);
     final expenses = ref.watch(analysisExpensesProvider);
     final month = ref.watch(selectedAnalysisMonthProvider);
-    final savings = ref
-            .watch(savingsForMonthProvider(
-                (year: month.year, month: month.month)))
+    final savings =
+        ref
+            .watch(
+              savingsForMonthProvider((year: month.year, month: month.month)),
+            )
             .valueOrNull ??
         0.0;
     final currency = ref.watch(currencySymbolProvider);
@@ -1424,8 +1472,8 @@ class CoachInterpretCard extends ConsumerWidget {
     final isPositive = net >= 0;
     final preview = isPositive
         ? (savings > 0
-            ? 'Apartaste $currency${savings.toStringAsFixed(0)} en ahorro este mes.'
-            : 'Tu balance es positivo: $currency${net.toStringAsFixed(0)} disponibles.')
+              ? 'Apartaste $currency${savings.toStringAsFixed(0)} en ahorro este mes.'
+              : 'Tu balance es positivo: $currency${net.toStringAsFixed(0)} disponibles.')
         : 'Tus gastos superan tus ingresos por $currency${(-net).toStringAsFixed(0)}.';
 
     return GestureDetector(
@@ -1438,48 +1486,43 @@ class CoachInterpretCard extends ConsumerWidget {
           builder: (_) => const _InterpretSheet(),
         );
       },
-      child: Container(
+      child: VxGlass(
+        radius: AppSpacing.cardRadius,
+        shadow: false,
         padding: const EdgeInsets.all(AppSpacing.lg),
-        decoration: BoxDecoration(
-          color: c.card,
-          borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-          border: Border.all(
-              color: AppColors.petroleum.withValues(alpha: 0.30),
-              width: 0.5),
-        ),
         child: Row(
           children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: AppColors.petroleumSurface,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(Icons.auto_awesome_rounded,
-                  size: 18, color: AppColors.petroleumLight),
+            VxGlyph(
+              Icons.auto_awesome_rounded,
+              color: AppColors.petroleumLight,
+              size: 38,
             ),
             const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Interpretar mi mes',
-                      style: AppTypography.labelL.copyWith(
-                          color: c.textPrimary,
-                          fontWeight: FontWeight.w600)),
+                  Text(
+                    'Interpretar mi mes',
+                    style: AppTypography.labelL.copyWith(
+                      color: c.textPrimary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                   const SizedBox(height: 2),
-                  Text(preview,
-                      style: AppTypography.labelS
-                          .copyWith(color: c.textSecondary),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis),
+                  Text(
+                    preview,
+                    style: AppTypography.labelS.copyWith(
+                      color: c.textSecondary,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ],
               ),
             ),
             const SizedBox(width: AppSpacing.sm),
-            Icon(Icons.chevron_right_rounded,
-                size: 18, color: c.textTertiary),
+            Icon(Icons.chevron_right_rounded, size: 18, color: c.textTertiary),
           ],
         ),
       ),
@@ -1506,14 +1549,18 @@ class _InterpretSheet extends ConsumerWidget {
     final prevYear = sel.month == 1 ? sel.year - 1 : sel.year;
 
     final prevTxns = txns.where(
-        (t) => t.date.month == prevMonth && t.date.year == prevYear);
-    final prevExpenses =
-        prevTxns.where((t) => !t.isIncome).fold(0.0, (s, t) => s + t.amount);
-    final prevIncome =
-        prevTxns.where((t) => t.isIncome).fold(0.0, (s, t) => s + t.amount);
+      (t) => t.date.month == prevMonth && t.date.year == prevYear,
+    );
+    final prevExpenses = prevTxns
+        .where((t) => !t.isIncome)
+        .fold(0.0, (s, t) => s + t.amount);
+    final prevIncome = prevTxns
+        .where((t) => t.isIncome)
+        .fold(0.0, (s, t) => s + t.amount);
 
     final curTxns = txns.where(
-        (t) => t.date.month == sel.month && t.date.year == sel.year);
+      (t) => t.date.month == sel.month && t.date.year == sel.year,
+    );
     final catTotals = <String, double>{};
     for (final t in curTxns.where((t) => !t.isIncome)) {
       catTotals[t.category] = (catTotals[t.category] ?? 0) + t.amount;
@@ -1525,7 +1572,7 @@ class _InterpretSheet extends ConsumerWidget {
         ? null
         : (
             cat: resolveCategory(topCatEntry.key, walletCats),
-            value: topCatEntry.value
+            value: topCatEntry.value,
           );
 
     final net = income - expenses;
@@ -1552,12 +1599,9 @@ class _InterpretSheet extends ConsumerWidget {
       ),
       if (expenseDelta != null)
         _InterpretInsight(
-          icon:
-              expenseDelta > 0 ? Icons.north_rounded : Icons.south_rounded,
-          color:
-              expenseDelta > 0 ? AppColors.negative : AppColors.positive,
-          title:
-              expenseDelta > 0 ? 'Gastos en aumento' : 'Gastos a la baja',
+          icon: expenseDelta > 0 ? Icons.north_rounded : Icons.south_rounded,
+          color: expenseDelta > 0 ? AppColors.negative : AppColors.positive,
+          title: expenseDelta > 0 ? 'Gastos en aumento' : 'Gastos a la baja',
           body: expenseDelta == 0
               ? 'Tus gastos son similares al mes anterior.'
               : 'Tus gastos ${expenseDelta > 0 ? 'subieron' : 'bajaron'} un ${expenseDelta.abs()}% respecto al mes pasado (${_fmt(prevExpenses, currency)} → ${_fmt(expenses, currency)}).',
@@ -1586,10 +1630,10 @@ class _InterpretSheet extends ConsumerWidget {
         body: savingsRate >= 20
             ? 'Excelente. Estás superando el objetivo recomendado del 20% de ahorro.'
             : savingsRate > 0
-                ? 'Vas bien, aunque hay margen de mejora. El objetivo es ahorrar al menos el 20% de tus ingresos.'
-                : income == 0
-                    ? 'Sin ingresos registrados este mes.'
-                    : 'Tus gastos superan tus ingresos. Revisa qué categorías puedes reducir.',
+            ? 'Vas bien, aunque hay margen de mejora. El objetivo es ahorrar al menos el 20% de tus ingresos.'
+            : income == 0
+            ? 'Sin ingresos registrados este mes.'
+            : 'Tus gastos superan tus ingresos. Revisa qué categorías puedes reducir.',
       ),
       _InterpretInsight(
         icon: Icons.lightbulb_outline_rounded,
@@ -1609,7 +1653,8 @@ class _InterpretSheet extends ConsumerWidget {
         decoration: BoxDecoration(
           color: context.colors.card,
           borderRadius: const BorderRadius.vertical(
-              top: Radius.circular(AppSpacing.cardRadiusL)),
+            top: Radius.circular(AppSpacing.cardRadiusL),
+          ),
         ),
         child: Column(
           children: [
@@ -1619,31 +1664,32 @@ class _InterpretSheet extends ConsumerWidget {
                 width: 36,
                 height: 4,
                 decoration: BoxDecoration(
-                  color:
-                      context.colors.textTertiary.withValues(alpha: 0.4),
+                  color: context.colors.textTertiary.withValues(alpha: 0.4),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(AppSpacing.xxl,
-                  AppSpacing.lg, AppSpacing.xxl, AppSpacing.lg),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.xxl,
+                AppSpacing.lg,
+                AppSpacing.xxl,
+                AppSpacing.lg,
+              ),
               child: Row(
                 children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: AppColors.petroleumSurface,
-                      borderRadius: BorderRadius.circular(11),
-                    ),
-                    child: const Icon(Icons.auto_awesome_rounded,
-                        size: 17, color: AppColors.petroleumLight),
+                  VxGlyph(
+                    Icons.auto_awesome_rounded,
+                    color: AppColors.petroleumLight,
+                    size: 36,
                   ),
                   const SizedBox(width: AppSpacing.md),
-                  Text('Interpretación del mes',
-                      style: AppTypography.headingS
-                          .copyWith(color: context.colors.textPrimary)),
+                  Text(
+                    'Interpretación del mes',
+                    style: AppTypography.headingS.copyWith(
+                      color: context.colors.textPrimary,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -1651,7 +1697,11 @@ class _InterpretSheet extends ConsumerWidget {
               child: ListView.separated(
                 controller: scrollCtrl,
                 padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.xxl, 0, AppSpacing.xxl, AppSpacing.xxxl),
+                  AppSpacing.xxl,
+                  0,
+                  AppSpacing.xxl,
+                  AppSpacing.xxxl,
+                ),
                 itemCount: insights.length,
                 separatorBuilder: (context2, i2) =>
                     const SizedBox(height: AppSpacing.md),
@@ -1661,39 +1711,38 @@ class _InterpretSheet extends ConsumerWidget {
                     padding: const EdgeInsets.all(AppSpacing.lg),
                     decoration: BoxDecoration(
                       color: ins.color.withValues(alpha: 0.05),
-                      borderRadius:
-                          BorderRadius.circular(AppSpacing.cardRadius),
+                      borderRadius: BorderRadius.circular(
+                        AppSpacing.cardRadius,
+                      ),
                       border: Border.all(
-                          color: ins.color.withValues(alpha: 0.15),
-                          width: 0.5),
+                        color: ins.color.withValues(alpha: 0.15),
+                        width: 0.5,
+                      ),
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Container(
-                          width: 34,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            color: ins.color.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child:
-                              Icon(ins.icon, size: 16, color: ins.color),
-                        ),
+                        VxGlyph(ins.icon, color: ins.color, size: 34),
                         const SizedBox(width: AppSpacing.md),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(ins.title,
-                                  style: AppTypography.labelL.copyWith(
-                                      color: context.colors.textPrimary,
-                                      fontWeight: FontWeight.w600)),
+                              Text(
+                                ins.title,
+                                style: AppTypography.labelL.copyWith(
+                                  color: context.colors.textPrimary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                               const SizedBox(height: 4),
-                              Text(ins.body,
-                                  style: AppTypography.bodyS.copyWith(
-                                      color: context.colors.textSecondary,
-                                      height: 1.5)),
+                              Text(
+                                ins.body,
+                                style: AppTypography.bodyS.copyWith(
+                                  color: context.colors.textSecondary,
+                                  height: 1.5,
+                                ),
+                              ),
                             ],
                           ),
                         ),

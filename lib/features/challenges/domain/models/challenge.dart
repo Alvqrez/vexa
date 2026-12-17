@@ -10,16 +10,16 @@ enum ChallengeFrequency {
   weekly;
 
   String get label => switch (this) {
-        daily => 'Todos los días',
-        weekdays => 'Lunes a viernes',
-        weekly => '1 vez por semana',
-      };
+    daily => 'Todos los días',
+    weekdays => 'Lunes a viernes',
+    weekly => '1 vez por semana',
+  };
 
   String get shortLabel => switch (this) {
-        daily => 'Diario',
-        weekdays => 'Lun–Vie',
-        weekly => 'Semanal',
-      };
+    daily => 'Diario',
+    weekdays => 'Lun–Vie',
+    weekly => 'Semanal',
+  };
 }
 
 // ── Modelo ────────────────────────────────────────────────────────────────────
@@ -57,7 +57,8 @@ class Challenge {
   static String dayKey(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-  DateTime get _start => DateTime(startDate.year, startDate.month, startDate.day);
+  DateTime get _start =>
+      DateTime(startDate.year, startDate.month, startDate.day);
   DateTime get endDate => _start.add(Duration(days: durationDays - 1));
 
   bool get isFinished {
@@ -104,9 +105,11 @@ class Challenge {
       return (limit.difference(_start).inDays ~/ 7) + 1;
     }
     var count = 0;
-    for (var d = _start;
-        !d.isAfter(limit);
-        d = d.add(const Duration(days: 1))) {
+    for (
+      var d = _start;
+      !d.isAfter(limit);
+      d = d.add(const Duration(days: 1))
+    ) {
       if (frequency == ChallengeFrequency.daily ||
           d.weekday <= DateTime.friday) {
         count++;
@@ -121,9 +124,11 @@ class Challenge {
     if (scheduled == 0) return 0;
     if (frequency == ChallengeFrequency.weekly) {
       var weeksDone = 0;
-      for (var w = _start;
-          !w.isAfter(endDate) && !w.isAfter(DateTime.now());
-          w = w.add(const Duration(days: 7))) {
+      for (
+        var w = _start;
+        !w.isAfter(endDate) && !w.isAfter(DateTime.now());
+        w = w.add(const Duration(days: 7))
+      ) {
         if (isWeekDone(w)) weeksDone++;
       }
       return (weeksDone / scheduled).clamp(0.0, 1.0);
@@ -185,9 +190,11 @@ class Challenge {
     if (frequency == ChallengeFrequency.weekly) {
       var longest = 0;
       var current = 0;
-      for (var w = _start;
-          !w.isAfter(endDate) && !w.isAfter(DateTime.now());
-          w = w.add(const Duration(days: 7))) {
+      for (
+        var w = _start;
+        !w.isAfter(endDate) && !w.isAfter(DateTime.now());
+        w = w.add(const Duration(days: 7))
+      ) {
         if (isWeekDone(w)) {
           current++;
           if (current > longest) longest = current;
@@ -202,9 +209,11 @@ class Challenge {
     final limit = today.isAfter(endDate) ? endDate : today;
     var longest = 0;
     var current = 0;
-    for (var d = _start;
-        !d.isAfter(limit);
-        d = d.add(const Duration(days: 1))) {
+    for (
+      var d = _start;
+      !d.isAfter(limit);
+      d = d.add(const Duration(days: 1))
+    ) {
       if (!isScheduled(d)) continue;
       if (isDoneOn(d)) {
         current++;
@@ -244,17 +253,17 @@ class Challenge {
   // ── Persistencia JSON (LocalPrefsService) ──────────────────────────────────
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'description': description,
-        'icon': icon.codePoint,
-        'color': color.toARGB32(),
-        'frequency': frequency.name,
-        'durationDays': durationDays,
-        'startDate': startDate.toIso8601String(),
-        'completedDays': completedDays.toList(),
-        'isArchived': isArchived,
-      };
+    'id': id,
+    'name': name,
+    'description': description,
+    'icon': icon.codePoint,
+    'color': color.toARGB32(),
+    'frequency': frequency.name,
+    'durationDays': durationDays,
+    'startDate': startDate.toIso8601String(),
+    'completedDays': completedDays.toList(),
+    'isArchived': isArchived,
+  };
 
   factory Challenge.fromJson(Map<String, dynamic> j) {
     DateTime start = DateTime.now();
@@ -300,8 +309,7 @@ class Challenge {
       final decoded = jsonDecode(raw);
       if (decoded is! List<dynamic>) return [];
       return decoded
-          .map((e) =>
-              Challenge.fromJson(e is Map<String, dynamic> ? e : {}))
+          .map((e) => Challenge.fromJson(e is Map<String, dynamic> ? e : {}))
           .where((c) => c.id.isNotEmpty)
           .toList();
     } catch (e, st) {

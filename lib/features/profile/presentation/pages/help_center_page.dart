@@ -1,3 +1,4 @@
+import 'package:vexa_finance/shared/design_system/vx_components.dart';
 import 'package:flutter/material.dart';
 import 'package:vexa_finance/core/providers/settings_provider.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -65,15 +66,17 @@ class _HelpCenterPageState extends State<HelpCenterPage>
     final end = (start + 0.6).clamp(0.0, 1.0);
     return FadeTransition(
       opacity: CurvedAnimation(
-          parent: _stagger,
-          curve: Interval(start, end, curve: AppCurves.gentle)),
+        parent: _stagger,
+        curve: Interval(start, end, curve: AppCurves.gentle),
+      ),
       child: SlideTransition(
-        position: Tween<Offset>(
-          begin: const Offset(0, 0.08),
-          end: Offset.zero,
-        ).animate(CurvedAnimation(
-            parent: _stagger,
-            curve: Interval(start, end, curve: AppCurves.spring))),
+        position: Tween<Offset>(begin: const Offset(0, 0.08), end: Offset.zero)
+            .animate(
+              CurvedAnimation(
+                parent: _stagger,
+                curve: Interval(start, end, curve: AppCurves.spring),
+              ),
+            ),
         child: child,
       ),
     );
@@ -93,44 +96,34 @@ class _HelpCenterPageState extends State<HelpCenterPage>
               slivers: [
                 SliverPadding(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.screenPadding),
+                    horizontal: AppSpacing.screenPadding,
+                  ),
                   sliver: SliverList(
                     delegate: SliverChildListDelegate([
                       const SizedBox(height: AppSpacing.lg),
                       _reveal(
-                          0, 2, const _SubPageHeader(title: 'Preguntas frecuentes')),
+                        0,
+                        2,
+                        const _SubPageHeader(title: 'Preguntas frecuentes'),
+                      ),
                       const SizedBox(height: AppSpacing.xxl),
 
                       // FAQ accordion
                       _reveal(
                         1,
                         2,
-                        Container(
-                          decoration: BoxDecoration(
-                            color: c.card,
-                            borderRadius:
-                                BorderRadius.circular(AppSpacing.cardRadius),
-                            border: Border.all(
-                                color: c.glassBorder, width: 0.5),
-                          ),
+                        VxGlass(
                           child: Column(
                             children: [
                               for (int i = 0; i < _faqs.length; i++) ...[
                                 _FaqTile(
                                   faq: _faqs[i],
                                   expanded: _expanded == i,
-                                  onTap: () => setState(() =>
-                                      _expanded = _expanded == i ? null : i),
-                                ),
-                                if (i < _faqs.length - 1)
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: AppSpacing.md),
-                                    child: Divider(
-                                        height: 1,
-                                        thickness: 0.5,
-                                        color: c.glassBorder),
+                                  onTap: () => setState(
+                                    () => _expanded = _expanded == i ? null : i,
                                   ),
+                                ),
+                                if (i < _faqs.length - 1) const VxRowDivider(),
                               ],
                             ],
                           ),
@@ -142,35 +135,35 @@ class _HelpCenterPageState extends State<HelpCenterPage>
                       _reveal(
                         1,
                         2,
-                        Container(
-                          width: double.infinity,
-                          padding:
-                              const EdgeInsets.symmetric(vertical: AppSpacing.lg),
-                          decoration: BoxDecoration(
-                            color: AppColors.petroleumSurface,
-                            borderRadius:
-                                BorderRadius.circular(AppSpacing.cardRadius),
-                            border: Border.all(
-                              color: AppColors.petroleum.withValues(alpha: 0.25),
-                              width: 0.5,
-                            ),
-                          ),
-                          child: Column(
+                        VxSurface(
+                          child: Row(
                             children: [
-                              const Icon(Icons.support_agent_rounded,
-                                  color: AppColors.petroleum, size: 24),
-                              const SizedBox(height: AppSpacing.sm),
-                              Text(
-                                'Contactar soporte',
-                                style: AppTypography.labelL.copyWith(
-                                    color: AppColors.petroleumLight,
-                                    fontWeight: FontWeight.w600),
+                              const VxGlyph(
+                                Icons.support_agent_rounded,
+                                color: AppColors.petroleum,
+                                size: 44,
                               ),
-                              const SizedBox(height: 3),
-                              Text(
-                                'Respuesta en menos de 24 h',
-                                style: AppTypography.labelS.copyWith(
-                                    color: AppColors.petroleum),
+                              const SizedBox(width: AppSpacing.md),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Contactar soporte',
+                                      style: AppTypography.labelL.copyWith(
+                                        color: c.textPrimary,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      'Respuesta en menos de 24 h',
+                                      style: AppTypography.labelS.copyWith(
+                                        color: c.textTertiary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ],
                           ),
@@ -212,22 +205,30 @@ class _FaqTile extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       child: Padding(
         padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg, vertical: AppSpacing.md),
+          horizontal: AppSpacing.lg,
+          vertical: 14,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
                 Expanded(
-                  child: Text(faq.q,
-                      style: AppTypography.labelL
-                          .copyWith(color: context.colors.textPrimary)),
+                  child: Text(
+                    faq.q,
+                    style: AppTypography.bodyL.copyWith(
+                      color: context.colors.textPrimary,
+                    ),
+                  ),
                 ),
                 AnimatedRotation(
                   turns: expanded ? 0.5 : 0,
                   duration: const Duration(milliseconds: 200),
-                  child: Icon(Icons.expand_more_rounded,
-                      size: 18, color: context.colors.textTertiary),
+                  child: Icon(
+                    Icons.expand_more_rounded,
+                    size: 18,
+                    color: context.colors.textTertiary,
+                  ),
                 ),
               ],
             ),
@@ -235,9 +236,13 @@ class _FaqTile extends StatelessWidget {
               firstChild: const SizedBox.shrink(),
               secondChild: Padding(
                 padding: const EdgeInsets.only(top: AppSpacing.sm),
-                child: Text(faq.a,
-                    style: AppTypography.bodyS
-                        .copyWith(color: context.colors.textSecondary)),
+                child: Text(
+                  faq.a,
+                  style: AppTypography.bodyM.copyWith(
+                    color: context.colors.textSecondary,
+                    height: 1.45,
+                  ),
+                ),
               ),
               crossFadeState: expanded
                   ? CrossFadeState.showSecond
@@ -258,61 +263,13 @@ class _SubPageHeader extends StatelessWidget {
   final String title;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Row(
-      children: [
-        GestureDetector(
-          onTap: () => Navigator.of(context).pop(),
-          child: Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: c.glass,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: c.glassBorder, width: 0.5),
-            ),
-            child: Icon(Icons.arrow_back_ios_rounded,
-                size: 16, color: c.textSecondary),
-          ),
-        ),
-        const SizedBox(width: AppSpacing.md),
-        Text(
-          title,
-          style:
-              AppTypography.headingS.copyWith(color: c.textPrimary),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) =>
+      VxPageHeader(title: title, padding: EdgeInsets.zero);
 }
 
 class _ProfileSubBg extends StatelessWidget {
+  const _ProfileSubBg();
+
   @override
-  Widget build(BuildContext context) {
-    return Positioned.fill(
-      child: Stack(
-        children: [
-          Container(color: context.colors.background),
-          Positioned(
-            top: -100,
-            right: -80,
-            child: Container(
-              width: 300,
-              height: 300,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    AppColors.petroleum.withValues(alpha: 0.12),
-                    Colors.transparent,
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => const VxPageBackground();
 }

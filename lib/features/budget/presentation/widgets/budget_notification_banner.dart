@@ -80,7 +80,9 @@ class BudgetNotificationBanner extends ConsumerWidget {
           ),
           GestureDetector(
             onTap: () {
-              ref.read(budgetNotificationsProvider.notifier).dismiss(notification.id);
+              ref
+                  .read(budgetNotificationsProvider.notifier)
+                  .dismiss(notification.id);
             },
             child: Icon(
               Icons.close_rounded,

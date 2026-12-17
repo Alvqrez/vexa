@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:isar/isar.dart';
 import '../../domain/models/transaction.dart';
+import '../../domain/income_change.dart';
+import '../../domain/ledger_math.dart';
+import '../../../../core/money/cash_money.dart';
 import '../../domain/models/account.dart';
 import '../../domain/models/transfer_record.dart';
 import '../../../../core/providers/isar_provider.dart';
@@ -11,6 +14,8 @@ import '../../../../core/data/local_prefs_service.dart';
 import '../../../../core/utils/receipt_image_store.dart';
 import '../../../wallet/domain/models/wallet_category.dart';
 import '../../../wallet/presentation/providers/wallet_provider.dart';
+
+export '../../domain/ledger_math.dart' show BalancePoint, PeriodStats;
 
 // Maps legacy TransactionCategory enum names to WalletCategory IDs.
 const _kLegacyToWcId = {
@@ -70,53 +75,64 @@ final _mockAccounts = [
 
 // ── Isar converters ───────────────────────────────────────────────────────────
 
-IsarAccount _accountToIsar(Account a) => IsarAccount()
-  ..accountId = a.id
-  ..name = a.name
-  ..balance = a.balance
-  ..colorValue = a.color.toARGB32()
-  ..iconStr = a.icon.name;
+// Money: integer cents are the source of truth (core/money/cash_money.dart).
+// The double column is still written (canonical value) so an older app
+// version reading this database sees consistent figures.
+IsarAccount _accountToIsar(Account a) {
+  final cents = toCents(a.balance);
+  return IsarAccount()
+    ..accountId = a.id
+    ..name = a.name
+    ..balance = fromCents(cents)
+    ..balanceCents = cents
+    ..colorValue = a.color.toARGB32()
+    ..iconStr = a.icon.name;
+}
 
 Account _isarToAccount(IsarAccount ia) => Account(
-      id: ia.accountId,
-      name: ia.name,
-      balance: ia.balance,
-      color: Color(ia.colorValue),
-      icon: AccountIcon.values.firstWhere(
-        (i) => i.name == ia.iconStr,
-        orElse: () => AccountIcon.bank,
-      ),
-    );
+  id: ia.accountId,
+  name: ia.name,
+  balance: fromCents(ia.balanceCents ?? toCentsLenient(ia.balance)),
+  color: Color(ia.colorValue),
+  icon: AccountIcon.values.firstWhere(
+    (i) => i.name == ia.iconStr,
+    orElse: () => AccountIcon.bank,
+  ),
+);
 
-IsarTransaction _txToIsar(Transaction t) => IsarTransaction()
-  ..txId = t.id
-  ..merchant = t.merchant
-  ..amount = t.amount
-  ..typeStr = t.type.name
-  ..categoryStr = t.category
-  ..subcategoryId = t.subcategoryId
-  ..date = t.date
-  ..accountId = t.accountId
-  ..note = t.note
-  ..tags = List.from(t.tags)
-  ..imagePaths = List.from(t.imagePaths);
+IsarTransaction _txToIsar(Transaction t) {
+  final cents = toCents(t.amount);
+  return IsarTransaction()
+    ..txId = t.id
+    ..merchant = t.merchant
+    ..amount = fromCents(cents)
+    ..amountCents = cents
+    ..typeStr = t.type.name
+    ..categoryStr = t.category
+    ..subcategoryId = t.subcategoryId
+    ..date = t.date
+    ..accountId = t.accountId
+    ..note = t.note
+    ..tags = List.from(t.tags)
+    ..imagePaths = List.from(t.imagePaths);
+}
 
 Transaction _isarToTx(IsarTransaction it) => Transaction(
-      id: it.txId,
-      merchant: it.merchant,
-      amount: it.amount,
-      type: TransactionType.values.firstWhere(
-        (t) => t.name == it.typeStr,
-        orElse: () => TransactionType.expense,
-      ),
-      category: _kLegacyToWcId[it.categoryStr] ?? it.categoryStr,
-      subcategoryId: it.subcategoryId,
-      date: it.date,
-      accountId: it.accountId,
-      note: it.note,
-      tags: List.from(it.tags),
-      imagePaths: List.from(it.imagePaths),
-    );
+  id: it.txId,
+  merchant: it.merchant,
+  amount: fromCents(it.amountCents ?? toCentsLenient(it.amount)),
+  type: TransactionType.values.firstWhere(
+    (t) => t.name == it.typeStr,
+    orElse: () => TransactionType.expense,
+  ),
+  category: _kLegacyToWcId[it.categoryStr] ?? it.categoryStr,
+  subcategoryId: it.subcategoryId,
+  date: it.date,
+  accountId: it.accountId,
+  note: it.note,
+  tags: List.from(it.tags),
+  imagePaths: List.from(it.imagePaths),
+);
 
 // ── Notifiers ─────────────────────────────────────────────────────────────────
 
@@ -151,8 +167,9 @@ class AccountsNotifier extends StateNotifier<List<Account>> {
         // objects (id = autoIncrement) would insert duplicates and throw.
         await _isar.writeTxn(() async {
           await _isar.isarAccounts.clear();
-          await _isar.isarAccounts
-              .putAll(accounts.map(_accountToIsar).toList());
+          await _isar.isarAccounts.putAll(
+            accounts.map(_accountToIsar).toList(),
+          );
         });
       }
     } else {
@@ -172,23 +189,27 @@ class AccountsNotifier extends StateNotifier<List<Account>> {
         isSavings: true,
       );
       accounts = [defaultWallet, defaultSavings];
-      await _isar.writeTxn(() =>
-          _isar.isarAccounts.putAll(accounts.map(_accountToIsar).toList()));
+      await _isar.writeTxn(
+        () => _isar.isarAccounts.putAll(accounts.map(_accountToIsar).toList()),
+      );
       // Mark the savings account in prefs
       await LocalPrefsService.setBool('account_savings_savings_default', true);
     }
     // Load isSavings flags from prefs (avoids Isar schema change).
     // Fallback: if no flag stored but account carries AccountIcon.savings,
     // treat it as savings and persist the flag so future loads are consistent.
-    final withFlags = await Future.wait(accounts.map((a) async {
-      final storedFlag =
-          await LocalPrefsService.getBool('account_savings_${a.id}');
-      final isSavings = storedFlag || a.icon == AccountIcon.savings;
-      if (isSavings && !storedFlag) {
-        await LocalPrefsService.setBool('account_savings_${a.id}', true);
-      }
-      return isSavings ? a.copyWith(isSavings: true) : a;
-    }));
+    final withFlags = await Future.wait(
+      accounts.map((a) async {
+        final storedFlag = await LocalPrefsService.getBool(
+          'account_savings_${a.id}',
+        );
+        final isSavings = storedFlag || a.icon == AccountIcon.savings;
+        if (isSavings && !storedFlag) {
+          await LocalPrefsService.setBool('account_savings_${a.id}', true);
+        }
+        return isSavings ? a.copyWith(isSavings: true) : a;
+      }),
+    );
     state = withFlags;
   }
 
@@ -204,16 +225,18 @@ class AccountsNotifier extends StateNotifier<List<Account>> {
 
   // Full replace — safe because accounts are few.
   Future<void> _persistAll() => _isar.writeTxn(() async {
-        await _isar.isarAccounts.clear();
-        await _isar.isarAccounts
-            .putAll(state.map(_accountToIsar).toList());
-      });
+    await _isar.isarAccounts.clear();
+    await _isar.isarAccounts.putAll(state.map(_accountToIsar).toList());
+  });
 
   Future<void> correctBalance(String accountId, double newBalance) async {
     _isLoaded = true;
     state = [
       for (final a in state)
-        if (a.id == accountId) a.copyWith(balance: newBalance) else a,
+        if (a.id == accountId)
+          a.copyWith(balance: roundCash(newBalance))
+        else
+          a,
     ];
     await _persistAll();
   }
@@ -223,7 +246,7 @@ class AccountsNotifier extends StateNotifier<List<Account>> {
     state = [
       for (final a in state)
         if (a.id == accountId)
-          a.copyWith(balance: a.balance + delta)
+          a.copyWith(balance: addCash(a.balance, delta))
         else
           a,
     ];
@@ -235,9 +258,9 @@ class AccountsNotifier extends StateNotifier<List<Account>> {
     state = [
       for (final a in state)
         if (a.id == fromId)
-          a.copyWith(balance: a.balance - amount)
+          a.copyWith(balance: subtractCash(a.balance, amount))
         else if (a.id == toId)
-          a.copyWith(balance: a.balance + amount)
+          a.copyWith(balance: addCash(a.balance, amount))
         else
           a,
     ];
@@ -253,8 +276,9 @@ class AccountsNotifier extends StateNotifier<List<Account>> {
     await _persistAll();
   }
 
-  Future<void> addAccount(Account account) async {
+  Future<void> addAccount(Account input) async {
     _isLoaded = true;
+    final account = input.copyWith(balance: roundCash(input.balance));
     state = [...state, account];
     if (account.isSavings) {
       await LocalPrefsService.setBool('account_savings_${account.id}', true);
@@ -262,11 +286,17 @@ class AccountsNotifier extends StateNotifier<List<Account>> {
     await _persistAll();
   }
 
-  Future<void> updateAccount(Account account) async {
+  Future<void> updateAccount(Account input) async {
     _isLoaded = true;
-    state = [for (final a in state) if (a.id == account.id) account else a];
+    final account = input.copyWith(balance: roundCash(input.balance));
+    state = [
+      for (final a in state)
+        if (a.id == account.id) account else a,
+    ];
     await LocalPrefsService.setBool(
-        'account_savings_${account.id}', account.isSavings);
+      'account_savings_${account.id}',
+      account.isSavings,
+    );
     await _persistAll();
   }
 
@@ -314,8 +344,7 @@ class AccountsNotifier extends StateNotifier<List<Account>> {
   }
 }
 
-final accountsProvider =
-    StateNotifierProvider<AccountsNotifier, List<Account>>(
+final accountsProvider = StateNotifierProvider<AccountsNotifier, List<Account>>(
   (ref) => AccountsNotifier(ref, ref.watch(isarProvider)),
 );
 
@@ -369,15 +398,17 @@ class TransactionsNotifier extends StateNotifier<List<Transaction>> {
     for (var m = 0; m < 4; m++) {
       final d = DateTime(now.year, now.month - m, 1, 9);
       if (d.isAfter(now)) continue;
-      txs.add(Transaction(
-        id: id(),
-        merchant: 'Nómina',
-        amount: 1850.00,
-        type: TransactionType.income,
-        category: 'wc7',
-        date: d,
-        accountId: '1',
-      ));
+      txs.add(
+        Transaction(
+          id: id(),
+          merchant: 'Nómina',
+          amount: 1850.00,
+          type: TransactionType.income,
+          category: 'wc7',
+          date: d,
+          accountId: '1',
+        ),
+      );
     }
 
     // (merchant, categoryId, baseAmount, accountId)
@@ -407,15 +438,17 @@ class TransactionsNotifier extends StateNotifier<List<Transaction>> {
         if (date.isAfter(now)) continue;
         // Pequeña variación mensual para que las tendencias no sean planas.
         final amt = t.$3 * (1 + (m * 0.05) - 0.08);
-        txs.add(Transaction(
-          id: id(),
-          merchant: t.$1,
-          amount: double.parse(amt.toStringAsFixed(2)),
-          type: TransactionType.expense,
-          category: t.$2,
-          date: date,
-          accountId: t.$4,
-        ));
+        txs.add(
+          Transaction(
+            id: id(),
+            merchant: t.$1,
+            amount: double.parse(amt.toStringAsFixed(2)),
+            type: TransactionType.expense,
+            category: t.$2,
+            date: date,
+            accountId: t.$4,
+          ),
+        );
       }
     }
 
@@ -423,8 +456,9 @@ class TransactionsNotifier extends StateNotifier<List<Transaction>> {
     return txs;
   }
 
-  Future<void> add(Transaction t) async {
+  Future<void> add(Transaction input) async {
     _isLoaded = true;
+    final t = input.copyWith(amount: roundCash(input.amount));
     try {
       // Insert into database first, then update state (fail-safe order)
       await _isar.writeTxn(() => _isar.isarTransactions.put(_txToIsar(t)));
@@ -436,7 +470,9 @@ class TransactionsNotifier extends StateNotifier<List<Transaction>> {
       if (t.accountId != null) {
         final delta = t.isIncome ? t.amount : -t.amount;
         try {
-          await _ref.read(accountsProvider.notifier).adjustBalance(t.accountId!, delta);
+          await _ref
+              .read(accountsProvider.notifier)
+              .adjustBalance(t.accountId!, delta);
         } catch (e) {
           debugPrint('TransactionsNotifier.add: balance adjustment failed: $e');
           _ref.read(balanceWarningProvider.notifier).state =
@@ -451,8 +487,67 @@ class TransactionsNotifier extends StateNotifier<List<Transaction>> {
     }
   }
 
-  Future<void> update(Transaction updated, Transaction original) async {
+  /// Adds many transactions atomically (one Isar transaction): either all
+  /// are stored or none. Balances move once per account by the exact
+  /// integer-cent net of its transactions. Used by the CSV importer.
+  Future<void> addMany(List<Transaction> inputs) async {
+    if (inputs.isEmpty) return;
     _isLoaded = true;
+    final txs = [
+      for (final t in inputs) t.copyWith(amount: roundCash(t.amount)),
+    ];
+    await _isar.writeTxn(
+      () => _isar.isarTransactions.putAll(txs.map(_txToIsar).toList()),
+    );
+    state = [...txs, ...state]..sort((a, b) => b.date.compareTo(a.date));
+    await _applyNetDeltas(txs, sign: 1);
+  }
+
+  /// Deletes many transactions atomically and reverses their balance effect.
+  /// Returns how many were actually removed (missing ids are ignored).
+  Future<int> deleteMany(Set<String> ids) async {
+    if (ids.isEmpty) return 0;
+    _isLoaded = true;
+    final targets = state.where((t) => ids.contains(t.id)).toList();
+    if (targets.isEmpty) return 0;
+    await _isar.writeTxn(
+      () => _isar.isarTransactions.deleteAllByTxId(
+        targets.map((t) => t.id).toList(),
+      ),
+    );
+    state = state.where((t) => !ids.contains(t.id)).toList();
+    await _applyNetDeltas(targets, sign: -1);
+    return targets.length;
+  }
+
+  Future<void> _applyNetDeltas(
+    List<Transaction> txs, {
+    required int sign,
+  }) async {
+    final net = <String, int>{};
+    for (final t in txs) {
+      if (t.accountId == null) continue;
+      final c = toCentsLenient(t.amount);
+      net[t.accountId!] = (net[t.accountId!] ?? 0) + (t.isIncome ? c : -c);
+    }
+    for (final e in net.entries) {
+      if (e.value == 0) continue;
+      try {
+        await _ref
+            .read(accountsProvider.notifier)
+            .adjustBalance(e.key, fromCents(sign * e.value));
+      } catch (err) {
+        debugPrint('TransactionsNotifier: balance adjustment failed: $err');
+        _ref.read(balanceWarningProvider.notifier).state =
+            'Movimientos guardados, pero el saldo de la cuenta no se actualizó. '
+            'Verifica el balance manualmente.';
+      }
+    }
+  }
+
+  Future<void> update(Transaction input, Transaction original) async {
+    _isLoaded = true;
+    final updated = input.copyWith(amount: roundCash(input.amount));
     final prevState = state;
     state = [
       for (final t in state)
@@ -467,11 +562,11 @@ class TransactionsNotifier extends StateNotifier<List<Transaction>> {
       );
       if (original.accountId == updated.accountId) {
         if (original.accountId != null) {
-          final origEffect =
-              original.isIncome ? original.amount : -original.amount;
-          final updEffect =
-              updated.isIncome ? updated.amount : -updated.amount;
-          final delta = updEffect - origEffect;
+          final origEffect = original.isIncome
+              ? original.amount
+              : -original.amount;
+          final updEffect = updated.isIncome ? updated.amount : -updated.amount;
+          final delta = subtractCash(updEffect, origEffect);
           if (delta != 0) {
             await _ref
                 .read(accountsProvider.notifier)
@@ -480,23 +575,24 @@ class TransactionsNotifier extends StateNotifier<List<Transaction>> {
         }
       } else {
         if (original.accountId != null) {
-          final origEffect =
-              original.isIncome ? original.amount : -original.amount;
+          final origEffect = original.isIncome
+              ? original.amount
+              : -original.amount;
           await _ref
               .read(accountsProvider.notifier)
               .adjustBalance(original.accountId!, -origEffect);
         }
         if (updated.accountId != null) {
-          final updEffect =
-              updated.isIncome ? updated.amount : -updated.amount;
+          final updEffect = updated.isIncome ? updated.amount : -updated.amount;
           try {
             await _ref
                 .read(accountsProvider.notifier)
                 .adjustBalance(updated.accountId!, updEffect);
           } catch (e) {
             if (original.accountId != null) {
-              final origEffect =
-                  original.isIncome ? original.amount : -original.amount;
+              final origEffect = original.isIncome
+                  ? original.amount
+                  : -original.amount;
               await _ref
                   .read(accountsProvider.notifier)
                   .adjustBalance(original.accountId!, origEffect);
@@ -527,7 +623,9 @@ class TransactionsNotifier extends StateNotifier<List<Transaction>> {
     try {
       await _isar.writeTxn(() => _isar.isarTransactions.deleteByTxId(t.id));
     } catch (e) {
-      debugPrint('TransactionsNotifier.delete: Isar delete failed, state unchanged: $e');
+      debugPrint(
+        'TransactionsNotifier.delete: Isar delete failed, state unchanged: $e',
+      );
       rethrow;
     }
     // Isar confirmed — now safe to update state and balance.
@@ -539,7 +637,9 @@ class TransactionsNotifier extends StateNotifier<List<Transaction>> {
             .read(accountsProvider.notifier)
             .adjustBalance(t.accountId!, reverse);
       } catch (e) {
-        debugPrint('TransactionsNotifier.delete: balance adjustment failed: $e');
+        debugPrint(
+          'TransactionsNotifier.delete: balance adjustment failed: $e',
+        );
         _ref.read(balanceWarningProvider.notifier).state =
             'Transacción eliminada, pero el saldo de la cuenta no se actualizó. Verifica el balance manualmente.';
       }
@@ -578,8 +678,8 @@ class TransactionsNotifier extends StateNotifier<List<Transaction>> {
 
 final transactionsProvider =
     StateNotifierProvider<TransactionsNotifier, List<Transaction>>(
-  (ref) => TransactionsNotifier(ref, ref.watch(isarProvider)),
-);
+      (ref) => TransactionsNotifier(ref, ref.watch(isarProvider)),
+    );
 
 // ── Providers ─────────────────────────────────────────────────────────────────
 
@@ -592,8 +692,9 @@ final filteredTransactionsProvider = Provider<List<Transaction>>((ref) {
   final all = ref.watch(transactionsProvider);
   final selected = ref.watch(selectedCategoryProvider);
   final selectedSub = ref.watch(selectedSubcategoryProvider);
-  var filtered =
-      selected == null ? all : all.where((t) => t.category == selected).toList();
+  var filtered = selected == null
+      ? all
+      : all.where((t) => t.category == selected).toList();
   if (selected != null && selectedSub != null) {
     filtered = filtered.where((t) => t.subcategoryId == selectedSub).toList();
   }
@@ -601,44 +702,18 @@ final filteredTransactionsProvider = Provider<List<Transaction>>((ref) {
 });
 
 final totalBalanceProvider = Provider<double>((ref) {
-  return ref
-      .watch(accountsProvider)
-      .fold(0.0, (sum, a) => sum + a.balance);
+  return sumCash(ref.watch(accountsProvider).map((a) => a.balance));
 });
 
 /// Single-pass provider: income, expenses AND category breakdown in one O(n).
 /// All derived providers watch this to avoid redundant list scans.
 /// [subBreakdown] agrupa gasto por categoría → subcategoría ('' = sin subcategoría).
-final _monthlyStatsProvider = Provider<
-    ({
-      double income,
-      double expenses,
-      Map<String, double> breakdown,
-      Map<String, Map<String, double>> subBreakdown,
-    })>((ref) {
+final _monthlyStatsProvider = Provider<PeriodStats>((ref) {
   final now = DateTime.now();
-  double income = 0;
-  double expenses = 0;
-  final breakdown = <String, double>{};
-  final subBreakdown = <String, Map<String, double>>{};
-  for (final t in ref.watch(transactionsProvider)) {
-    if (t.date.month == now.month && t.date.year == now.year) {
-      if (t.isIncome) {
-        income += t.amount;
-      } else {
-        expenses += t.amount;
-        breakdown[t.category] = (breakdown[t.category] ?? 0) + t.amount;
-        final subs = subBreakdown.putIfAbsent(t.category, () => {});
-        final subKey = t.subcategoryId ?? '';
-        subs[subKey] = (subs[subKey] ?? 0) + t.amount;
-      }
-    }
-  }
-  return (
-    income: income,
-    expenses: expenses,
-    breakdown: breakdown,
-    subBreakdown: subBreakdown,
+  return computePeriodStats(
+    ref.watch(transactionsProvider),
+    year: now.year,
+    month: now.month,
   );
 });
 
@@ -654,7 +729,9 @@ final monthlyExpensesProvider = Provider<double>(
 
 class SavingsTransfersNotifier extends StateNotifier<double> {
   SavingsTransfersNotifier() : super(0.0) {
-    _load().catchError((e) => debugPrint('SavingsTransfersNotifier._load failed: $e'));
+    _load().catchError(
+      (e) => debugPrint('SavingsTransfersNotifier._load failed: $e'),
+    );
   }
 
   String get _key {
@@ -664,7 +741,9 @@ class SavingsTransfersNotifier extends StateNotifier<double> {
 
   Future<void> _load() async {
     try {
-      state = await LocalPrefsService.getDouble(_key);
+      state = fromCents(
+        toCentsLenient(await LocalPrefsService.getDouble(_key)),
+      );
     } catch (e) {
       debugPrint('SavingsTransfersNotifier._load: error loading value: $e');
       state = 0.0;
@@ -672,20 +751,22 @@ class SavingsTransfersNotifier extends StateNotifier<double> {
   }
 
   Future<void> addTransfer(double amount) async {
-    state = (state + amount).clamp(0.0, double.infinity);
+    final next = addCash(state, amount);
+    state = next < 0 ? 0.0 : next;
     await LocalPrefsService.setDouble(_key, state);
   }
 
   Future<void> removeTransfer(double amount) async {
-    state = (state - amount).clamp(0.0, double.infinity);
+    final next = subtractCash(state, amount);
+    state = next < 0 ? 0.0 : next;
     await LocalPrefsService.setDouble(_key, state);
   }
 }
 
 final savingsTransfersProvider =
     StateNotifierProvider<SavingsTransfersNotifier, double>(
-  (ref) => SavingsTransfersNotifier(),
-);
+      (ref) => SavingsTransfersNotifier(),
+    );
 
 final monthlySavingsProvider = Provider<double>((ref) {
   return ref.watch(savingsTransfersProvider);
@@ -697,41 +778,29 @@ final monthlySavingsProvider = Provider<double>((ref) {
 /// actual cuando el usuario navega a un mes anterior en el análisis.
 final savingsForMonthProvider =
     FutureProvider.family<double, ({int year, int month})>((ref, m) async {
-  final now = DateTime.now();
-  if (m.year == now.year && m.month == now.month) {
-    return ref.watch(savingsTransfersProvider);
-  }
-  try {
-    return await LocalPrefsService.getDouble('savings_${m.year}_${m.month}');
-  } catch (e) {
-    debugPrint('savingsForMonthProvider: error reading ${m.year}-${m.month}: $e');
-    return 0.0;
-  }
-});
+      final now = DateTime.now();
+      if (m.year == now.year && m.month == now.month) {
+        return ref.watch(savingsTransfersProvider);
+      }
+      try {
+        return await LocalPrefsService.getDouble(
+          'savings_${m.year}_${m.month}',
+        );
+      } catch (e) {
+        debugPrint(
+          'savingsForMonthProvider: error reading ${m.year}-${m.month}: $e',
+        );
+        return 0.0;
+      }
+    });
 
-/// Percentage change in income vs the previous month.
-/// Returns null when there is no previous-month data to compare against.
+/// Month-to-date income change (%) vs the same days of the previous month.
+/// Null when the previous window has no income. See [incomeChangeMonthToDate].
 final monthOverMonthProvider = Provider<double?>((ref) {
-  final now = DateTime.now();
-  final transactions = ref.watch(transactionsProvider);
-  final thisIncome = ref.watch(monthlyIncomeProvider);
-
-  var lastYear = now.year;
-  var lastMonth = now.month - 1;
-  if (lastMonth == 0) {
-    lastMonth = 12;
-    lastYear--;
-  }
-
-  final lastIncome = transactions
-      .where((t) =>
-          t.isIncome &&
-          t.date.year == lastYear &&
-          t.date.month == lastMonth)
-      .fold(0.0, (s, t) => s + t.amount);
-
-  if (lastIncome == 0) return null;
-  return ((thisIncome - lastIncome) / lastIncome) * 100;
+  return incomeChangeMonthToDate(
+    ref.watch(transactionsProvider),
+    now: DateTime.now(),
+  );
 });
 
 final selectedNavIndexProvider = StateProvider<int>((ref) => 0);
@@ -745,35 +814,12 @@ final selectedAnalysisMonthProvider = StateProvider<DateTime>((ref) {
 
 /// Single-pass provider for analysis tab: income, expenses, category breakdown.
 /// [subBreakdown] agrupa gasto por categoría → subcategoría ('' = sin subcategoría).
-final _analysisStatsProvider = Provider<
-    ({
-      double income,
-      double expenses,
-      Map<String, double> breakdown,
-      Map<String, Map<String, double>> subBreakdown,
-    })>((ref) {
+final _analysisStatsProvider = Provider<PeriodStats>((ref) {
   final m = ref.watch(selectedAnalysisMonthProvider);
-  double income = 0;
-  double expenses = 0;
-  final breakdown = <String, double>{};
-  final subBreakdown = <String, Map<String, double>>{};
-  for (final t in ref.watch(transactionsProvider)) {
-    if (t.date.month != m.month || t.date.year != m.year) continue;
-    if (t.isIncome) {
-      income += t.amount;
-    } else {
-      expenses += t.amount;
-      breakdown[t.category] = (breakdown[t.category] ?? 0) + t.amount;
-      final subs = subBreakdown.putIfAbsent(t.category, () => {});
-      final subKey = t.subcategoryId ?? '';
-      subs[subKey] = (subs[subKey] ?? 0) + t.amount;
-    }
-  }
-  return (
-    income: income,
-    expenses: expenses,
-    breakdown: breakdown,
-    subBreakdown: subBreakdown,
+  return computePeriodStats(
+    ref.watch(transactionsProvider),
+    year: m.year,
+    month: m.month,
   );
 });
 
@@ -793,13 +839,15 @@ final analysisCategoryBreakdownProvider = Provider<Map<String, double>>(
 /// categoryId → (subcategoryId → gasto). La clave '' agrupa "sin subcategoría".
 final analysisSubcategoryBreakdownProvider =
     Provider<Map<String, Map<String, double>>>(
-  (ref) => ref.watch(_analysisStatsProvider).subBreakdown,
-);
+      (ref) => ref.watch(_analysisStatsProvider).subBreakdown,
+    );
 
 final analysisTopCategoryProvider = Provider<WalletCategory?>((ref) {
   final breakdown = ref.watch(analysisCategoryBreakdownProvider);
   if (breakdown.isEmpty) return null;
-  final topId = breakdown.entries.reduce((a, b) => a.value > b.value ? a : b).key;
+  final topId = breakdown.entries
+      .reduce((a, b) => a.value > b.value ? a : b)
+      .key;
   final cats = ref.watch(walletCategoriesProvider);
   return resolveCategory(topId, cats);
 });
@@ -812,32 +860,34 @@ final categoryBreakdownProvider = Provider<Map<String, double>>(
 
 /// Desglose por subcategoría del mes en curso:
 /// categoryId → (subcategoryId → gasto). La clave '' agrupa "sin subcategoría".
-final subcategoryBreakdownProvider =
-    Provider<Map<String, Map<String, double>>>(
+final subcategoryBreakdownProvider = Provider<Map<String, Map<String, double>>>(
   (ref) => ref.watch(_monthlyStatsProvider).subBreakdown,
 );
 
 /// Top subcategorías del mes en curso (solo gastos), ordenadas de mayor a menor.
 final topSubcategoriesProvider =
-    Provider<List<({String categoryId, String subcategoryId, double amount})>>(
-        (ref) {
-  final subBreakdown = ref.watch(_monthlyStatsProvider).subBreakdown;
-  final result =
-      <({String categoryId, String subcategoryId, double amount})>[];
-  subBreakdown.forEach((catId, subs) {
-    subs.forEach((subId, amount) {
-      if (subId.isEmpty) return; // omitir "sin subcategoría"
-      result.add((categoryId: catId, subcategoryId: subId, amount: amount));
+    Provider<List<({String categoryId, String subcategoryId, double amount})>>((
+      ref,
+    ) {
+      final subBreakdown = ref.watch(_monthlyStatsProvider).subBreakdown;
+      final result =
+          <({String categoryId, String subcategoryId, double amount})>[];
+      subBreakdown.forEach((catId, subs) {
+        subs.forEach((subId, amount) {
+          if (subId.isEmpty) return; // omitir "sin subcategoría"
+          result.add((categoryId: catId, subcategoryId: subId, amount: amount));
+        });
+      });
+      result.sort((a, b) => b.amount.compareTo(a.amount));
+      return result;
     });
-  });
-  result.sort((a, b) => b.amount.compareTo(a.amount));
-  return result;
-});
 
 final topCategoryProvider = Provider<WalletCategory?>((ref) {
   final breakdown = ref.watch(categoryBreakdownProvider);
   if (breakdown.isEmpty) return null;
-  final topId = breakdown.entries.reduce((a, b) => a.value > b.value ? a : b).key;
+  final topId = breakdown.entries
+      .reduce((a, b) => a.value > b.value ? a : b)
+      .key;
   final cats = ref.watch(walletCategoriesProvider);
   return resolveCategory(topId, cats);
 });
@@ -846,34 +896,47 @@ final topCategoryProvider = Provider<WalletCategory?>((ref) {
 
 final monthlySpendingTrendProvider =
     Provider<List<({String label, double value})>>((ref) {
-  final now = DateTime.now();
-  final transactions = ref.watch(transactionsProvider);
+      final now = DateTime.now();
+      final transactions = ref.watch(transactionsProvider);
 
-  // Single O(n) pass to build month → spending map
-  final spendingMap = <(int, int), double>{};
-  for (final t in transactions) {
-    if (!t.isIncome) {
-      final key = (t.date.year, t.date.month);
-      spendingMap[key] = (spendingMap[key] ?? 0) + t.amount;
-    }
-  }
+      // Single O(n) pass to build month → spending map
+      final spendingMap = <(int, int), double>{};
+      for (final t in transactions) {
+        if (!t.isIncome) {
+          final key = (t.date.year, t.date.month);
+          spendingMap[key] = (spendingMap[key] ?? 0) + t.amount;
+        }
+      }
 
-  return List.generate(6, (i) {
-    final monthsAgo = 5 - i;
-    var year = now.year;
-    var month = now.month - monthsAgo;
-    while (month <= 0) {
-      month += 12;
-      year--;
-    }
-    return (label: _monthAbbr(month), value: spendingMap[(year, month)] ?? 0.0);
-  });
-});
+      return List.generate(6, (i) {
+        final monthsAgo = 5 - i;
+        var year = now.year;
+        var month = now.month - monthsAgo;
+        while (month <= 0) {
+          month += 12;
+          year--;
+        }
+        return (
+          label: _monthAbbr(month),
+          value: spendingMap[(year, month)] ?? 0.0,
+        );
+      });
+    });
 
 String _monthAbbr(int month) {
   const abbrs = [
-    'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun',
-    'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic',
+    'Ene',
+    'Feb',
+    'Mar',
+    'Abr',
+    'May',
+    'Jun',
+    'Jul',
+    'Ago',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dic',
   ];
   return abbrs[(month - 1).clamp(0, 11)];
 }
@@ -894,7 +957,9 @@ class MonthlyPrediction {
   final double dailyAvgExpense;
 
   double get predictedBalance => predictedIncome - predictedExpenses;
-  double get predictedSavings => (predictedIncome - predictedExpenses).clamp(0.0, double.infinity);
+  double get predictedSavings =>
+      (predictedIncome - predictedExpenses).clamp(0.0, double.infinity);
+
   /// Only meaningful when there is actual income data.
   bool get isOnTrack =>
       predictedIncome > 0 && predictedExpenses <= predictedIncome;
@@ -925,8 +990,10 @@ final predictionProvider = Provider<MonthlyPrediction>((ref) {
 
 // ── Per-account stats ─────────────────────────────────────────────────────────
 
-final accountStatsProvider =
-    Provider.family<AccountStats, String>((ref, accountId) {
+final accountStatsProvider = Provider.family<AccountStats, String>((
+  ref,
+  accountId,
+) {
   final accounts = ref.watch(accountsProvider);
   final account = accounts.firstWhere(
     (a) => a.id == accountId,
@@ -945,17 +1012,12 @@ final accountStatsProvider =
       .where((t) => t.accountId == accountId)
       .toList();
 
-  final income = transactions
-      .where((t) => t.isIncome)
-      .fold(0.0, (s, t) => s + t.amount);
-  final expenses = transactions
-      .where((t) => !t.isIncome)
-      .fold(0.0, (s, t) => s + t.amount);
+  final totals = sumIncomeExpense(transactions);
 
   return AccountStats(
     account: account,
-    income: income,
-    expenses: expenses,
+    income: totals.income,
+    expenses: totals.expenses,
     transactions: transactions,
   );
 });
@@ -964,7 +1026,9 @@ final accountStatsProvider =
 
 class TransferHistoryNotifier extends StateNotifier<List<TransferRecord>> {
   TransferHistoryNotifier() : super(const []) {
-    _load().catchError((e) => debugPrint('TransferHistoryNotifier._load failed: $e'));
+    _load().catchError(
+      (e) => debugPrint('TransferHistoryNotifier._load failed: $e'),
+    );
   }
 
   Future<void> _load() async {
@@ -989,56 +1053,19 @@ class TransferHistoryNotifier extends StateNotifier<List<TransferRecord>> {
 
 final transferHistoryProvider =
     StateNotifierProvider<TransferHistoryNotifier, List<TransferRecord>>(
-  (ref) => TransferHistoryNotifier(),
-);
+      (ref) => TransferHistoryNotifier(),
+    );
 
 // ── Balance history (last 30 days, cumulative) ────────────────────────────────
 
-class BalancePoint {
-  const BalancePoint({required this.date, required this.balance});
-  final DateTime date;
-  final double balance;
-}
-
-/// Reconstructs the daily balance for the last 30 days by walking backward
-/// from the current total balance and undoing each day's transactions.
 final balanceHistoryProvider = Provider<List<BalancePoint>>((ref) {
-  final transactions = ref.watch(transactionsProvider);
   final accounts = ref.watch(accountsProvider);
-
   if (accounts.isEmpty) return [];
-
-  final currentBalance =
-      accounts.fold(0.0, (sum, a) => sum + a.balance);
-  final now = DateTime.now();
-  final today = DateTime(now.year, now.month, now.day);
-
-  // Group transactions by calendar day
-  final txByDay = <DateTime, List<Transaction>>{};
-  for (final t in transactions) {
-    final day = DateTime(t.date.year, t.date.month, t.date.day);
-    txByDay.putIfAbsent(day, () => []).add(t);
-  }
-
-  // Walk backward from today: balance[today] = current, then undo each day
-  final points = <BalancePoint>[];
-  var balance = currentBalance;
-
-  for (var i = 0; i < 30; i++) {
-    final day = today.subtract(Duration(days: i));
-    points.add(BalancePoint(date: day, balance: balance));
-    for (final t in (txByDay[day] ?? [])) {
-      // Undo the transaction effect to get balance before that day
-      if (t.type == TransactionType.income) {
-        balance -= t.amount;
-      } else {
-        balance += t.amount;
-      }
-    }
-  }
-
-  // Return in chronological order (oldest → newest)
-  return points.reversed.toList();
+  return reconstructBalanceHistory(
+    currentBalance: sumCash(accounts.map((a) => a.balance)),
+    transactions: ref.watch(transactionsProvider),
+    now: DateTime.now(),
+  );
 });
 
 // ── UI feedback signals ───────────────────────────────────────────────────────
@@ -1049,8 +1076,7 @@ final fabPulseProvider = StateProvider<int>((ref) => 0);
 
 /// IDs of transactions added in the current session that have not yet
 /// been acknowledged by a flash animation in the list.
-final newTransactionIdsProvider =
-    StateProvider<Set<String>>((ref) => const {});
+final newTransactionIdsProvider = StateProvider<Set<String>>((ref) => const {});
 
 /// Mensaje de advertencia cuando un ajuste de saldo falla después de guardar
 /// una transacción. La UI lo consume mostrando un snackbar y lo limpia a null.

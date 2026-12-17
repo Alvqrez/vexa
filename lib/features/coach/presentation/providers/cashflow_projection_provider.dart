@@ -5,6 +5,7 @@ import '../../../subscriptions/presentation/providers/subscriptions_provider.dar
 import '../../../loans/presentation/providers/loans_provider.dart';
 import '../../../loans/domain/models/loan.dart';
 import '../../../goals/presentation/providers/goals_provider.dart';
+import '../../../../core/money/cash_money.dart';
 
 // Prefijos de comercio que la propia app asigna a las transacciones generadas
 // por préstamos (ver LoansNotifier). Se usan para excluir esos movimientos
@@ -37,7 +38,8 @@ class CashflowWindow {
   final double projectedBalance;
 
   double get netFlow =>
-      expectedIncome + loanInflows -
+      expectedIncome +
+      loanInflows -
       variableExpenses -
       subscriptionCosts -
       loanOutflows;
@@ -77,33 +79,35 @@ class CashflowProjection {
 final cashflowProjectionProvider = Provider<CashflowProjection>((ref) {
   final accounts = ref.watch(accountsProvider);
   final transactions = ref.watch(transactionsProvider);
-  final subscriptions =
-      ref.watch(subscriptionsProvider).where((s) => s.isActive).toList();
+  final subscriptions = ref
+      .watch(subscriptionsProvider)
+      .where((s) => s.isActive)
+      .toList();
   final loans = ref.watch(loansProvider).where((l) => !l.isSettled).toList();
   final goals = ref.watch(activeGoalsProvider);
 
   final now = DateTime.now();
   final today = DateTime(now.year, now.month, now.day);
-  final currentBalance =
-      accounts.fold<double>(0, (sum, a) => sum + a.balance);
+  final currentBalance = sumCash(accounts.map((a) => a.balance));
 
   // ── Promedios históricos (últimos 60 días, sin contar hoy a medias) ────────
   final sixtyAgo = today.subtract(const Duration(days: 60));
-  final recent =
-      transactions.where((t) => t.date.isAfter(sixtyAgo)).toList();
+  final recent = transactions.where((t) => t.date.isAfter(sixtyAgo)).toList();
 
   // Span real de datos: días entre la transacción más antigua de la ventana y
   // hoy. `recent` viene ordenado por fecha desc, así que `last` es la más vieja.
   final histDays = recent.isEmpty
       ? 0
       : today
-              .difference(DateTime(
+            .difference(
+              DateTime(
                 recent.last.date.year,
                 recent.last.date.month,
                 recent.last.date.day,
-              ))
-              .inDays
-              .clamp(1, 60);
+              ),
+            )
+            .inDays
+            .clamp(1, 60);
 
   // El promedio diario debe reflejar SOLO el gasto/ingreso variable recurrente.
   // Las suscripciones y los préstamos se modelan como eventos discretos más
@@ -126,13 +130,16 @@ final cashflowProjectionProvider = Provider<CashflowProjection>((ref) {
   final rawAvgDailyIncome = histDays > 0 ? totalIncome / histDays : 0.0;
   final rawAvgDailyExpense = histDays > 0 ? totalExpense / histDays : 0.0;
 
-  final monthlySubsTotal =
-      subscriptions.fold<double>(0, (s, sub) => s + sub.monthlyEquivalent);
+  final monthlySubsTotal = sumCash(
+    subscriptions.map((sub) => sub.monthlyEquivalent),
+  );
   final dailySubs = monthlySubsTotal / 30.44; // días promedio por mes
   final avgDailyIncome = rawAvgDailyIncome;
   // Resta la parte amortizada de suscripciones para no doble-contarlas.
-  final avgDailyExpense =
-      (rawAvgDailyExpense - dailySubs).clamp(0.0, double.infinity);
+  final avgDailyExpense = (rawAvgDailyExpense - dailySubs).clamp(
+    0.0,
+    double.infinity,
+  );
 
   // ── Eventos puntuales: suscripciones y préstamos por día ───────────────────
   // outflowOn[d] / inflowOn[d]: movimientos del día `d` (1..90)
@@ -150,9 +157,11 @@ final cashflowProjectionProvider = Provider<CashflowProjection>((ref) {
       guard++;
     }
     while (guard < 24) {
-      final offset = DateTime(billing.year, billing.month, billing.day)
-          .difference(today)
-          .inDays;
+      final offset = DateTime(
+        billing.year,
+        billing.month,
+        billing.day,
+      ).difference(today).inDays;
       if (offset > 90) break;
       if (offset >= 0) {
         outflowOn[offset == 0 ? 1 : offset] += sub.amount;
@@ -173,8 +182,11 @@ final cashflowProjectionProvider = Provider<CashflowProjection>((ref) {
   for (final loan in loans) {
     final due = loan.dueDate;
     if (due == null) continue;
-    final offset =
-        DateTime(due.year, due.month, due.day).difference(today).inDays;
+    final offset = DateTime(
+      due.year,
+      due.month,
+      due.day,
+    ).difference(today).inDays;
     if (offset < 0 || offset > 90) continue;
     final day = offset == 0 ? 1 : offset;
     if (loan.type == LoanType.lentByMe) {
@@ -197,7 +209,8 @@ final cashflowProjectionProvider = Provider<CashflowProjection>((ref) {
   final dailyBalances = List<double>.filled(91, 0);
   dailyBalances[0] = currentBalance;
   for (var d = 1; d <= 90; d++) {
-    dailyBalances[d] = dailyBalances[d - 1] +
+    dailyBalances[d] =
+        dailyBalances[d - 1] +
         avgDailyIncome -
         avgDailyExpense +
         inflowOn[d] -
@@ -218,8 +231,8 @@ final cashflowProjectionProvider = Provider<CashflowProjection>((ref) {
     );
   }).toList();
 
-  final goalsTarget = goals.fold(0.0, (s, g) => s + g.target);
-  final goalsSaved = goals.fold(0.0, (s, g) => s + g.current);
+  final goalsTarget = sumCash(goals.map((g) => g.target));
+  final goalsSaved = sumCash(goals.map((g) => g.current));
 
   return CashflowProjection(
     currentBalance: currentBalance,

@@ -20,7 +20,9 @@ class TransactionReportExporter {
 
     // Header del CSV
     final buffer = StringBuffer();
-    buffer.writeln('Fecha,Descripción,Cuenta,Categoría,Subcategoría,Tipo,Monto');
+    buffer.writeln(
+      'Fecha,Descripción,Cuenta,Categoría,Subcategoría,Tipo,Monto',
+    );
 
     // Agregar cada transacción
     for (final tx in transactions.asMap().entries.toList().reversed) {
@@ -33,14 +35,17 @@ class TransactionReportExporter {
 
       // Escapar comillas en los campos de texto
       final merchant = _escapeCsv(transaction.merchant);
-      final category =
-          _escapeCsv(resolveCategory(transaction.category, categories).name);
+      final category = _escapeCsv(
+        resolveCategory(transaction.category, categories).name,
+      );
       final subcategory = _escapeCsv(
-          resolveSubcategory(transaction.subcategoryId, subcategories)?.name ??
-              '');
+        resolveSubcategory(transaction.subcategoryId, subcategories)?.name ??
+            '',
+      );
 
       buffer.writeln(
-          '$date,$merchant,$accountName,$category,$subcategory,$type,$amount');
+        '$date,$merchant,$accountName,$category,$subcategory,$type,$amount',
+      );
     }
 
     return buffer.toString();
@@ -126,10 +131,12 @@ class TransactionReportExporter {
 
     for (final entry in sortedCategories) {
       final (count, amount) = entry.value;
-      final catName =
-          _escapeCsv(resolveCategory(entry.key.$1, categories).name);
+      final catName = _escapeCsv(
+        resolveCategory(entry.key.$1, categories).name,
+      );
       final subName = _escapeCsv(
-          resolveSubcategory(entry.key.$2, subcategories)?.name ?? '');
+        resolveSubcategory(entry.key.$2, subcategories)?.name ?? '',
+      );
       buffer.writeln('$catName,$subName,$count,${amount.toStringAsFixed(2)}');
     }
 

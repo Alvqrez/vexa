@@ -1,11 +1,13 @@
+import 'core/constants/app_spacing.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'core/providers/appearance_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:isar/isar.dart';
 import 'core/data/isar_service.dart';
 import 'core/data/local_prefs_service.dart';
+import 'core/data/money_migration.dart';
 import 'core/providers/isar_provider.dart';
 import 'core/services/notification_service.dart';
 import 'core/utils/receipt_image_store.dart';
@@ -18,13 +20,14 @@ void main() async {
   };
 
   await initializeDateFormatting('es', null);
-  GoogleFonts.pendingFonts([GoogleFonts.plusJakartaSans()]).then((_) {
-    debugPrint('GoogleFonts loaded successfully');
-  }).catchError((e) {
-    debugPrint('GoogleFonts load error (non-critical): $e');
-  });
-  await NotificationService.init();
+  try {
+    await NotificationService.init();
+  } catch (e) {
+    // Notifications are optional; never block startup on them.
+    debugPrint('NotificationService.init failed: $e');
+  }
   await ReceiptImageStore.init();
+  await preloadAccent();
 
   runApp(const _AppLoader());
 }
@@ -47,7 +50,12 @@ class _AppLoaderState extends State<_AppLoader> {
   }
 
   Future<void> _init() async {
-    if (mounted) setState(() { _isar = null; _error = null; });
+    if (mounted) {
+      setState(() {
+        _isar = null;
+        _error = null;
+      });
+    }
     try {
       final isar = await openIsar().timeout(
         const Duration(seconds: 10),
@@ -79,6 +87,11 @@ class _AppLoaderState extends State<_AppLoader> {
         }
       }
 
+      // Backfill integer-cents columns (idempotent, never throws; see
+      // core/data/money_migration.dart). Runs before providers load so the
+      // first read already uses the new source of truth.
+      await runMoneyMigrationV1(isar);
+
       if (mounted) setState(() => _isar = isar);
     } catch (e) {
       debugPrint('_AppLoader._init failed: $e');
@@ -108,21 +121,28 @@ class _AppLoaderState extends State<_AppLoader> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.error_outline_rounded,
-                      color: Color(0xFFFF5F82), size: 48),
+                  const Icon(
+                    Icons.error_outline_rounded,
+                    color: Color(0xFFFF5F82),
+                    size: 48,
+                  ),
                   const SizedBox(height: 20),
                   const Text(
                     'No se pudo iniciar Vexa',
                     style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600),
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                    ),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 10),
                   Text(
                     'Intenta cerrar y reabrir la app.',
-                    style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 14),
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.5),
+                      fontSize: 14,
+                    ),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 32),
@@ -134,9 +154,12 @@ class _AppLoaderState extends State<_AppLoader> {
                       backgroundColor: const Color(0xFF00D68F),
                       foregroundColor: Colors.black,
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 28, vertical: 14),
+                        horizontal: 28,
+                        vertical: 14,
+                      ),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14)),
+                        borderRadius: BorderRadius.circular(AppRadii.md),
+                      ),
                     ),
                   ),
                 ],

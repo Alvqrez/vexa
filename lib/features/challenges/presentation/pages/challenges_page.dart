@@ -10,6 +10,10 @@ import '../../domain/models/challenge.dart';
 import '../providers/challenges_provider.dart';
 import '../widgets/month_heatmap.dart';
 import 'challenge_detail_page.dart';
+import '../../../../shared/design_system/vx_components.dart';
+import '../../../../shared/design_system/vx_forms.dart';
+import '../../../../shared/design_system/vx_motion.dart';
+import '../../../../core/providers/settings_provider.dart';
 
 class ChallengesPage extends ConsumerWidget {
   const ChallengesPage({super.key});
@@ -25,157 +29,101 @@ class ChallengesPage extends ConsumerWidget {
       backgroundColor: c.background,
       body: Stack(
         children: [
-          Positioned(
-            top: -90,
-            right: -70,
-            child: Container(
-              width: 280,
-              height: 280,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(colors: [
-                  AppColors.emerald.withValues(alpha: 0.10),
-                  Colors.transparent,
-                ]),
-              ),
-            ),
-          ),
+          const VxPageBackground(),
           SafeArea(
             bottom: false,
-            child: CustomScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              slivers: [
-                SliverPadding(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.screenPadding),
-                  sliver: SliverList(
-                    delegate: SliverChildListDelegate([
-                      const SizedBox(height: AppSpacing.lg),
-
-                      // ── Header ─────────────────────────────────────
-                      Row(
-                        children: [
-                          GestureDetector(
-                            onTap: () => Navigator.of(context).pop(),
-                            child: Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                color: c.glass,
-                                borderRadius: BorderRadius.circular(11),
-                                border: Border.all(
-                                    color: c.glassBorder, width: 0.5),
-                              ),
-                              child: Icon(Icons.arrow_back_rounded,
-                                  size: 18, color: c.textSecondary),
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.md),
-                          Expanded(
-                            child: Text('Retos y hábitos',
-                                style: AppTypography.headingM
-                                    .copyWith(color: c.textPrimary)),
-                          ),
-                          GestureDetector(
-                            onTap: () {
-                              Haptics.lightImpact();
-                              showCreateChallengeSheet(context, ref);
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 14, vertical: 7),
-                              decoration: BoxDecoration(
-                                gradient: const LinearGradient(colors: [
-                                  AppColors.emerald,
-                                  AppColors.emeraldDim
-                                ]),
-                                borderRadius: BorderRadius.circular(
-                                    AppSpacing.pillRadius),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(Icons.add_rounded,
-                                      size: 14,
-                                      color: AppColors.textInverse),
-                                  const SizedBox(width: 4),
-                                  Text('Nuevo reto',
-                                      style: AppTypography.labelM.copyWith(
-                                        color: AppColors.textInverse,
-                                        fontWeight: FontWeight.w600,
-                                      )),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.xxl),
-
+            child: Column(
+              children: [
+                VxPageHeader(
+                  title: 'Retos',
+                  trailing: VxCircleButton(
+                    icon: Icons.add_rounded,
+                    label: 'Nuevo reto',
+                    onTap: () {
+                      Haptics.lightImpact();
+                      showCreateChallengeSheet(context, ref);
+                    },
+                  ),
+                ),
+                Expanded(
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.screenPadding,
+                      AppSpacing.sm,
+                      AppSpacing.screenPadding,
+                      AppSpacing.huge,
+                    ),
+                    children: [
                       if (all.isEmpty)
-                        _EmptyChallenges(
-                            onCreate: () =>
-                                showCreateChallengeSheet(context, ref))
+                        VxEmptyState(
+                          icon: Icons.emoji_events_rounded,
+                          title: 'Sin retos aún',
+                          message:
+                              'Los hábitos pequeños construyen finanzas grandes. Crea tu primer reto y mantén la racha.',
+                          actionLabel: 'Crear primer reto',
+                          onAction: () =>
+                              showCreateChallengeSheet(context, ref),
+                        )
                       else ...[
-                        // ── Heatmap global del mes ───────────────────
-                        Container(
-                          padding: const EdgeInsets.all(AppSpacing.lg),
-                          decoration: BoxDecoration(
-                            color: c.card,
-                            borderRadius:
-                                BorderRadius.circular(AppSpacing.cardRadius),
-                            border: Border.all(
-                                color: c.glassBorder, width: 0.5),
+                        if (active.isNotEmpty) ...[
+                          VxCarousel(
+                            title: 'En curso',
+                            height: 236,
+                            itemCount: active.length,
+                            itemBuilder: (context, i) =>
+                                _ChallengeCard(challenge: active[i]),
                           ),
+                          const SizedBox(height: AppSpacing.xl),
+                        ],
+                        VxGlass(
+                          padding: const EdgeInsets.all(AppSpacing.lg),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Tu constancia',
-                                  style: AppTypography.labelL.copyWith(
-                                      color: c.textPrimary,
-                                      fontWeight: FontWeight.w600)),
+                              Text(
+                                'Tu constancia',
+                                style: AppTypography.headingS.copyWith(
+                                  color: c.textPrimary,
+                                ),
+                              ),
                               const SizedBox(height: AppSpacing.md),
                               MonthHeatmap(
-                                dayBuilder: (day) =>
-                                    _combinedDay(all, day),
+                                dayBuilder: (day) => _combinedDay(all, day),
                               ),
                             ],
                           ),
                         ),
-                        const SizedBox(height: AppSpacing.xxl),
-
-                        // ── Retos activos ────────────────────────────
-                        if (active.isNotEmpty) ...[
-                          Text('En curso',
-                              style: AppTypography.headingS.copyWith(
-                                  color: c.textPrimary,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: -0.4)),
-                          const SizedBox(height: AppSpacing.md),
-                          for (final ch in active) ...[
-                            _ChallengeCard(challenge: ch),
-                            const SizedBox(height: AppSpacing.md),
-                          ],
-                        ],
-
-                        // ── Terminados ───────────────────────────────
                         if (finished.isNotEmpty) ...[
-                          const SizedBox(height: AppSpacing.md),
-                          Text('Terminados',
-                              style: AppTypography.headingS.copyWith(
-                                  color: c.textPrimary,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: -0.4)),
-                          const SizedBox(height: AppSpacing.md),
-                          for (final ch in finished) ...[
-                            _ChallengeCard(challenge: ch),
-                            const SizedBox(height: AppSpacing.md),
-                          ],
+                          const SizedBox(height: AppSpacing.xl),
+                          VxSettingsSection(
+                            title: 'Terminados',
+                            trailingTitle: '${finished.length}',
+                            dividerIndent: kVxItemDividerIndent,
+                            children: [
+                              for (final ch in finished)
+                                VxItemRow(
+                                  icon: ch.icon,
+                                  color: ch.color,
+                                  title: ch.name,
+                                  subtitle:
+                                      '${ch.frequency.shortLabel} · Reto terminado',
+                                  amount:
+                                      '${(ch.completionRate * 100).round()}%',
+                                  caption: 'cumplido',
+                                  onTap: () => Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => ChallengeDetailPage(
+                                        challengeId: ch.id,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
                         ],
                       ],
-
-                      const SizedBox(height: AppSpacing.huge),
-                    ]),
+                    ],
                   ),
                 ),
               ],
@@ -188,8 +136,9 @@ class ChallengesPage extends ConsumerWidget {
 
   /// Intensidad combinada de todos los retos para el heatmap global.
   HeatmapDay _combinedDay(List<Challenge> all, DateTime day) {
-    final scheduled =
-        all.where((c) => !c.isArchived && c.isScheduled(day)).toList();
+    final scheduled = all
+        .where((c) => !c.isArchived && c.isScheduled(day))
+        .toList();
     if (scheduled.isEmpty) {
       return const HeatmapDay(status: HeatmapDayStatus.unscheduled);
     }
@@ -213,6 +162,7 @@ class ChallengesPage extends ConsumerWidget {
 
 // ── Tarjeta de reto ───────────────────────────────────────────────────────────
 
+/// Tall glass card of the "En curso" carousel.
 class _ChallengeCard extends ConsumerWidget {
   const _ChallengeCard({required this.challenge});
   final Challenge challenge;
@@ -226,91 +176,33 @@ class _ChallengeCard extends ConsumerWidget {
         ? ch.isWeekDone(now)
         : ch.isDoneToday;
     final canMarkToday = !ch.isFinished && ch.isScheduled(now);
+    final streakColor = ch.currentStreak > 0
+        ? AppColors.warning
+        : c.textTertiary;
 
-    return GestureDetector(
+    return VxSurface(
+      padding: const EdgeInsets.all(AppSpacing.lg),
       onTap: () {
         Haptics.lightImpact();
-        Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => ChallengeDetailPage(challengeId: ch.id),
-        ));
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => ChallengeDetailPage(challengeId: ch.id),
+          ),
+        );
       },
-      child: Container(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        decoration: BoxDecoration(
-          color: c.card,
-          borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-          border: Border.all(color: c.glassBorder, width: 0.5),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: ch.color.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(ch.icon, size: 19, color: ch.color),
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(ch.name,
-                          style: AppTypography.labelL.copyWith(
-                              color: c.textPrimary,
-                              fontWeight: FontWeight.w600)),
-                      const SizedBox(height: 2),
-                      Row(
-                        children: [
-                          Text(ch.frequency.shortLabel,
-                              style: AppTypography.labelS
-                                  .copyWith(color: c.textTertiary)),
-                          Text('  ·  ',
-                              style: AppTypography.labelS
-                                  .copyWith(color: c.textTertiary)),
-                          Icon(Icons.local_fire_department_rounded,
-                              size: 12,
-                              color: ch.currentStreak > 0
-                                  ? AppColors.warning
-                                  : c.textTertiary),
-                          const SizedBox(width: 2),
-                          Text(
-                            '${ch.currentStreak}',
-                            style: AppTypography.labelS.copyWith(
-                              color: ch.currentStreak > 0
-                                  ? AppColors.warning
-                                  : c.textTertiary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                if (ch.isFinished)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: AppColors.emeraldSurface,
-                      borderRadius:
-                          BorderRadius.circular(AppSpacing.pillRadius),
-                    ),
-                    child: Text(
-                      '${(ch.completionRate * 100).round()}%',
-                      style: AppTypography.labelM.copyWith(
-                          color: AppColors.emerald,
-                          fontWeight: FontWeight.w700),
-                    ),
-                  )
-                else if (canMarkToday)
-                  GestureDetector(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              VxGlyph(ch.icon, color: ch.color, size: 48),
+              const Spacer(),
+              if (canMarkToday)
+                Semantics(
+                  button: true,
+                  label: doneToday ? 'Desmarcar hoy' : 'Marcar hoy',
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
                     onTap: () {
                       Haptics.mediumImpact();
                       ref
@@ -318,131 +210,96 @@ class _ChallengeCard extends ConsumerWidget {
                           .toggleDay(ch.id, now);
                     },
                     child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      width: 38,
-                      height: 38,
+                      duration: AppMotion.enabled
+                          ? const Duration(milliseconds: 180)
+                          : Duration.zero,
+                      width: 46,
+                      height: 46,
                       decoration: BoxDecoration(
+                        shape: BoxShape.circle,
                         color: doneToday
                             ? ch.color
-                            : ch.color.withValues(alpha: 0.10),
-                        borderRadius: BorderRadius.circular(12),
+                            : ch.color.withValues(alpha: 0.12),
                         border: Border.all(
                           color: doneToday
                               ? ch.color
-                              : ch.color.withValues(alpha: 0.35),
+                              : ch.color.withValues(alpha: 0.45),
+                          width: 1.2,
                         ),
                       ),
                       child: Icon(
                         Icons.check_rounded,
-                        size: 19,
-                        color: doneToday
-                            ? Colors.white
-                            : ch.color.withValues(alpha: 0.7),
+                        size: 22,
+                        color: doneToday ? Colors.white : ch.color,
                       ),
                     ),
                   ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-
-            // Barra de avance temporal + cumplimiento
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: Container(
-                height: 5,
-                width: double.infinity,
-                color: ch.color.withValues(alpha: 0.12),
-                child: FractionallySizedBox(
-                  alignment: Alignment.centerLeft,
-                  widthFactor: ch.timeProgress,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(colors: [
-                        ch.color,
-                        ch.color.withValues(alpha: 0.6)
-                      ]),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            ch.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.headingS.copyWith(color: c.textPrimary),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            canMarkToday
+                ? (doneToday
+                      ? '${ch.frequency.shortLabel} · Hecho hoy'
+                      : '${ch.frequency.shortLabel} · Pendiente hoy')
+                : ch.frequency.shortLabel,
+            style: AppTypography.labelM.copyWith(color: c.textTertiary),
+          ),
+          const Spacer(),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Icon(
+                Icons.local_fire_department_rounded,
+                size: 22,
+                color: streakColor,
+              ),
+              const SizedBox(width: 4),
+              Text(
+                '${ch.currentStreak}',
+                style: AppTypography.headingL.copyWith(
+                  color: c.textPrimary,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              const SizedBox(width: 6),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                  'de racha',
+                  style: AppTypography.labelM.copyWith(color: c.textTertiary),
+                ),
+              ),
+              const Spacer(),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                  '${(ch.completionRate * 100).round()}% cumplido',
+                  style: AppTypography.labelM.copyWith(
+                    color: c.textSecondary,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  ch.isFinished
-                      ? 'Reto terminado'
-                      : '${ch.daysLeft} días restantes',
-                  style:
-                      AppTypography.labelS.copyWith(color: c.textSecondary),
-                ),
-                Text(
-                  'Cumplimiento: ${(ch.completionRate * 100).round()}%',
-                  style:
-                      AppTypography.labelS.copyWith(color: c.textTertiary),
-                ),
-              ],
-            ),
-          ],
-        ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          VxPaceBar(fraction: ch.timeProgress, color: ch.color, height: 5),
+          const SizedBox(height: 6),
+          Text(
+            ch.isFinished ? 'Reto terminado' : '${ch.daysLeft} días restantes',
+            style: AppTypography.labelS.copyWith(color: c.textTertiary),
+          ),
+        ],
       ),
-    );
-  }
-}
-
-// ── Empty state ───────────────────────────────────────────────────────────────
-
-class _EmptyChallenges extends StatelessWidget {
-  const _EmptyChallenges({required this.onCreate});
-  final VoidCallback onCreate;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Column(
-      children: [
-        const SizedBox(height: AppSpacing.xxxl),
-        Container(
-          width: 64,
-          height: 64,
-          decoration: BoxDecoration(
-            color: AppColors.emeraldSurface,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: const Icon(Icons.emoji_events_outlined,
-              size: 30, color: AppColors.emerald),
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        Text('Sin retos aún',
-            style: AppTypography.headingS.copyWith(color: c.textPrimary)),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          'Los hábitos pequeños construyen finanzas grandes.\nCrea tu primer reto y mantén la racha.',
-          style: AppTypography.bodyS
-              .copyWith(color: c.textTertiary, height: 1.5),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: AppSpacing.xl),
-        GestureDetector(
-          onTap: onCreate,
-          child: Container(
-            padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.xl, vertical: AppSpacing.md),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                  colors: [AppColors.emerald, AppColors.emeraldDim]),
-              borderRadius: BorderRadius.circular(AppSpacing.pillRadius),
-            ),
-            child: Text('Crear primer reto',
-                style: AppTypography.labelM.copyWith(
-                  color: AppColors.textInverse,
-                  fontWeight: FontWeight.w600,
-                )),
-          ),
-        ),
-      ],
     );
   }
 }
@@ -483,30 +340,51 @@ class _CreateChallengeSheetState extends State<_CreateChallengeSheet> {
   ChallengeFrequency _frequency = ChallengeFrequency.daily;
   int _duration = 30;
   int _iconIdx = 0;
-  int _colorIdx = 0;
+  late Color _color = _colors.first;
 
-  static const _templates = [
-    _ChallengeTemplate('Ahorrar diariamente',
-        'Guarda algo de dinero cada día, aunque sea poco.',
-        Icons.savings_outlined, AppColors.emerald),
-    _ChallengeTemplate('Sin refresco',
-        'Cero refrescos. Tu salud y tu cartera lo agradecen.',
-        Icons.no_drinks_outlined, AppColors.catTransport),
-    _ChallengeTemplate('Sin comida rápida',
-        'Evita la comida rápida y cocina en casa.',
-        Icons.fastfood_outlined, AppColors.catFood),
-    _ChallengeTemplate('Registrar gastos',
-        'Registra todos tus gastos del día en Vexa.',
-        Icons.edit_note_rounded, AppColors.petroleum),
-    _ChallengeTemplate('Leer 10 minutos',
-        'Lee al menos 10 minutos al día.',
-        Icons.menu_book_outlined, AppColors.catShopping),
-    _ChallengeTemplate('Caminar',
-        'Sal a caminar todos los días.',
-        Icons.directions_walk_rounded, AppColors.catHealth),
-    _ChallengeTemplate('Tomar agua',
-        'Toma suficiente agua durante el día.',
-        Icons.water_drop_outlined, AppColors.catTransport),
+  static final _templates = [
+    _ChallengeTemplate(
+      'Ahorrar diariamente',
+      'Guarda algo de dinero cada día, aunque sea poco.',
+      Icons.savings_outlined,
+      AppColors.emerald,
+    ),
+    _ChallengeTemplate(
+      'Sin refresco',
+      'Cero refrescos. Tu salud y tu cartera lo agradecen.',
+      Icons.no_drinks_outlined,
+      AppColors.catTransport,
+    ),
+    _ChallengeTemplate(
+      'Sin comida rápida',
+      'Evita la comida rápida y cocina en casa.',
+      Icons.fastfood_outlined,
+      AppColors.catFood,
+    ),
+    _ChallengeTemplate(
+      'Registrar gastos',
+      'Registra todos tus gastos del día en Vexa.',
+      Icons.edit_note_rounded,
+      AppColors.petroleum,
+    ),
+    _ChallengeTemplate(
+      'Leer 10 minutos',
+      'Lee al menos 10 minutos al día.',
+      Icons.menu_book_outlined,
+      AppColors.catShopping,
+    ),
+    _ChallengeTemplate(
+      'Caminar',
+      'Sal a caminar todos los días.',
+      Icons.directions_walk_rounded,
+      AppColors.catHealth,
+    ),
+    _ChallengeTemplate(
+      'Tomar agua',
+      'Toma suficiente agua durante el día.',
+      Icons.water_drop_outlined,
+      AppColors.catTransport,
+    ),
   ];
 
   static const _icons = [
@@ -521,7 +399,7 @@ class _CreateChallengeSheetState extends State<_CreateChallengeSheet> {
     Icons.bedtime_outlined,
     Icons.emoji_events_outlined,
   ];
-  static const _colors = [
+  static final _colors = [
     AppColors.emerald,
     AppColors.petroleum,
     AppColors.catFood,
@@ -547,9 +425,7 @@ class _CreateChallengeSheetState extends State<_CreateChallengeSheet> {
       _descCtrl.text = t.description;
       final ic = _icons.indexOf(t.icon);
       if (ic >= 0) _iconIdx = ic;
-      final col =
-          _colors.indexWhere((c) => c.toARGB32() == t.color.toARGB32());
-      if (col >= 0) _colorIdx = col;
+      _color = t.color;
     });
   }
 
@@ -564,7 +440,7 @@ class _CreateChallengeSheetState extends State<_CreateChallengeSheet> {
       name: name,
       description: _descCtrl.text.trim(),
       icon: _icons[_iconIdx],
-      color: _colors[_colorIdx],
+      color: _color,
       frequency: _frequency,
       durationDays: _duration,
       startDate: DateTime.now(),
@@ -574,311 +450,139 @@ class _CreateChallengeSheetState extends State<_CreateChallengeSheet> {
     if (mounted) Navigator.of(context).pop();
   }
 
+  Future<void> _pickDuration() async {
+    final d = await showVxOptions<int>(
+      context,
+      title: 'Duración',
+      selected: _duration,
+      options: [
+        for (final d in _durations)
+          VxOption(d, '$d días', icon: Icons.timelapse_rounded),
+      ],
+    );
+    if (d != null && mounted) setState(() => _duration = d);
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final bottom = MediaQuery.of(context).viewInsets.bottom;
-    return Container(
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(AppSpacing.cardRadiusL)),
-      ),
-      padding: EdgeInsets.fromLTRB(AppSpacing.xxl, AppSpacing.md,
-          AppSpacing.xxl, AppSpacing.xxl + bottom),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+    final color = _color;
+    return VxFormSheet(
+      title: 'Nuevo reto',
+      primaryLabel: 'Comenzar reto',
+      onPrimary: _submit,
+      children: [
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          'SUGERENCIAS',
+          style: AppTypography.eyebrow.copyWith(color: c.textTertiary),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        SizedBox(
+          height: 40,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: _templates.length,
+            separatorBuilder: (_, i) => const SizedBox(width: AppSpacing.sm),
+            itemBuilder: (_, i) {
+              final t = _templates[i];
+              return VxPressable(
+                semanticLabel: t.name,
+                onTap: () => _applyTemplate(t),
+                child: VxGlass(
+                  role: VxGlassRole.control,
+                  radius: AppRadii.pill,
+                  shadow: false,
+                  padding: const EdgeInsets.fromLTRB(6, 4, 14, 4),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      VxGlyph(t.icon, color: t.color, size: 28, circle: true),
+                      const SizedBox(width: 6),
+                      Text(
+                        t.name,
+                        style: AppTypography.labelM.copyWith(
+                          color: c.textPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        VxFormSection(
           children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: AppSpacing.lg),
-                decoration: BoxDecoration(
-                  color: c.textTertiary.withValues(alpha: 0.4),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            Text('Nuevo reto',
-                style:
-                    AppTypography.headingS.copyWith(color: c.textPrimary)),
-            const SizedBox(height: AppSpacing.lg),
-
-            // Plantillas sugeridas
-            Text('Sugerencias',
-                style: AppTypography.labelM.copyWith(color: c.textTertiary)),
-            const SizedBox(height: AppSpacing.sm),
-            SizedBox(
-              height: 34,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: _templates.length,
-                separatorBuilder: (_, i) =>
-                    const SizedBox(width: AppSpacing.sm),
-                itemBuilder: (_, i) {
-                  final t = _templates[i];
-                  return GestureDetector(
-                    onTap: () => _applyTemplate(t),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 7),
-                      decoration: BoxDecoration(
-                        color: t.color.withValues(alpha: 0.10),
-                        borderRadius:
-                            BorderRadius.circular(AppSpacing.pillRadius),
-                        border: Border.all(
-                            color: t.color.withValues(alpha: 0.30),
-                            width: 0.5),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(t.icon, size: 13, color: t.color),
-                          const SizedBox(width: 5),
-                          Text(t.name,
-                              style: AppTypography.labelM.copyWith(
-                                  color: t.color,
-                                  fontWeight: FontWeight.w600)),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-
-            // Nombre y descripción
-            _SheetField(_nameCtrl, 'Nombre del reto', Icons.flag_outlined),
-            const SizedBox(height: AppSpacing.md),
-            _SheetField(
-                _descCtrl, 'Descripción (opcional)', Icons.notes_rounded),
-            const SizedBox(height: AppSpacing.lg),
-
-            // Frecuencia
-            Text('Frecuencia',
-                style: AppTypography.labelM.copyWith(color: c.textTertiary)),
-            const SizedBox(height: AppSpacing.sm),
-            Row(
-              children: ChallengeFrequency.values.map((f) {
-                final sel = f == _frequency;
-                return Padding(
-                  padding: const EdgeInsets.only(right: AppSpacing.sm),
-                  child: GestureDetector(
-                    onTap: () {
-                      Haptics.selectionClick();
-                      setState(() => _frequency = f);
-                    },
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 150),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 13, vertical: 7),
-                      decoration: BoxDecoration(
-                        color:
-                            sel ? AppColors.emeraldSurface : c.glass,
-                        borderRadius:
-                            BorderRadius.circular(AppSpacing.pillRadius),
-                        border: Border.all(
-                          color: sel
-                              ? AppColors.emerald.withValues(alpha: 0.4)
-                              : c.glassBorder,
-                          width: 0.5,
-                        ),
-                      ),
-                      child: Text(f.label,
-                          style: TextStyle(
-                            color: sel
-                                ? AppColors.emerald
-                                : c.textTertiary,
-                            fontSize: 12,
-                            fontWeight:
-                                sel ? FontWeight.w600 : FontWeight.w400,
-                          )),
-                    ),
-                  ),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-
-            // Duración
-            Text('Duración',
-                style: AppTypography.labelM.copyWith(color: c.textTertiary)),
-            const SizedBox(height: AppSpacing.sm),
-            Wrap(
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.sm,
-              children: _durations.map((d) {
-                final sel = d == _duration;
-                return GestureDetector(
-                  onTap: () {
-                    Haptics.selectionClick();
-                    setState(() => _duration = d);
-                  },
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 150),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 7),
-                    decoration: BoxDecoration(
-                      color: sel ? AppColors.emeraldSurface : c.glass,
-                      borderRadius:
-                          BorderRadius.circular(AppSpacing.pillRadius),
-                      border: Border.all(
-                        color: sel
-                            ? AppColors.emerald.withValues(alpha: 0.4)
-                            : c.glassBorder,
-                        width: 0.5,
-                      ),
-                    ),
-                    child: Text('$d días',
-                        style: TextStyle(
-                          color: sel ? AppColors.emerald : c.textTertiary,
-                          fontSize: 12,
-                          fontWeight:
-                              sel ? FontWeight.w600 : FontWeight.w400,
-                        )),
-                  ),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-
-            // Icono
-            SizedBox(
-              height: 44,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: _icons.length,
-                separatorBuilder: (_, i) =>
-                    const SizedBox(width: AppSpacing.sm),
-                itemBuilder: (_, i) {
-                  final sel = i == _iconIdx;
-                  final col = _colors[_colorIdx];
-                  return GestureDetector(
-                    onTap: () {
-                      Haptics.selectionClick();
-                      setState(() => _iconIdx = i);
-                    },
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 150),
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: sel
-                            ? col.withValues(alpha: 0.18)
-                            : c.glass,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: sel
-                              ? col.withValues(alpha: 0.5)
-                              : c.glassBorder,
-                          width: sel ? 1.5 : 0.5,
-                        ),
-                      ),
-                      child: Icon(_icons[i],
-                          size: 20, color: sel ? col : c.textTertiary),
-                    ),
-                  );
-                },
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-
-            // Color
-            Wrap(
-              spacing: AppSpacing.sm,
-              children: List.generate(_colors.length, (i) {
-                final sel = i == _colorIdx;
-                return GestureDetector(
-                  onTap: () {
-                    Haptics.selectionClick();
-                    setState(() => _colorIdx = i);
-                  },
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 150),
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      color: _colors[i],
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                          color:
-                              sel ? Colors.white : Colors.transparent,
-                          width: 2.5),
-                    ),
-                    child: sel
-                        ? const Icon(Icons.check_rounded,
-                            size: 14, color: Colors.white)
-                        : null,
-                  ),
-                );
-              }),
-            ),
-            const SizedBox(height: AppSpacing.xl),
-
-            // Crear
-            GestureDetector(
-              onTap: _submit,
-              child: Container(
-                width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(vertical: AppSpacing.lg),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                      colors: [AppColors.emerald, AppColors.emeraldDim]),
-                  borderRadius:
-                      BorderRadius.circular(AppSpacing.cardRadius),
-                  boxShadow: [
-                    BoxShadow(
-                        color: AppColors.emerald.withValues(alpha: 0.30),
-                        blurRadius: 20,
-                        offset: const Offset(0, 6)),
-                  ],
-                ),
-                child: Text('Comenzar reto',
-                    textAlign: TextAlign.center,
-                    style: AppTypography.labelL.copyWith(
-                        color: AppColors.textInverse,
-                        fontWeight: FontWeight.w700)),
-              ),
+            VxFormTextRow(
+              label: 'Nombre',
+              controller: _nameCtrl,
+              hint: 'Nombre del reto',
+              leading: VxGlyph(_icons[_iconIdx], color: color, size: 32),
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _SheetField extends StatelessWidget {
-  const _SheetField(this.controller, this.hint, this.icon);
-  final TextEditingController controller;
-  final String hint;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      decoration: BoxDecoration(
-        color: c.glass,
-        borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-        border: Border.all(color: c.glassBorder, width: 0.5),
-      ),
-      child: TextField(
-        controller: controller,
-        textCapitalization: TextCapitalization.sentences,
-        style: AppTypography.bodyM.copyWith(color: c.textPrimary),
-        decoration: InputDecoration(
-          hintText: hint,
-          hintStyle: AppTypography.bodyM.copyWith(color: c.textTertiary),
-          prefixIcon: Icon(icon, size: 17, color: c.textTertiary),
-          border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.lg, vertical: AppSpacing.md),
+        VxFormSection(
+          title: 'Frecuencia',
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: VxSegmented<ChallengeFrequency>(
+                segments: [
+                  for (final f in ChallengeFrequency.values) (f, f.label),
+                ],
+                selected: _frequency,
+                onChanged: (f) => setState(() => _frequency = f),
+              ),
+            ),
+            VxSettingsRow(
+              icon: Icons.timelapse_rounded,
+              color: AppColors.warning,
+              label: 'Duración',
+              value: '$_duration días',
+              onTap: _pickDuration,
+            ),
+          ],
         ),
-      ),
+        VxMoreOptions(
+          summary: 'Descripción, ícono y color',
+          children: [
+            VxFormSection(
+              children: [
+                VxFormTextRow(
+                  label: 'Descripción',
+                  controller: _descCtrl,
+                  hint: 'Opcional',
+                  stacked: true,
+                  maxLines: 3,
+                ),
+              ],
+            ),
+            VxFormSection(
+              title: 'Ícono',
+              children: [
+                VxIconChoices(
+                  icons: _icons,
+                  selected: _icons[_iconIdx],
+                  color: color,
+                  onChanged: (ic) =>
+                      setState(() => _iconIdx = _icons.indexOf(ic)),
+                ),
+              ],
+            ),
+            VxFormSection(
+              title: 'Color',
+              children: [
+                VxColorChoices(
+                  colors: _colors,
+                  selected: color,
+                  onChanged: (col) => setState(() => _color = col),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

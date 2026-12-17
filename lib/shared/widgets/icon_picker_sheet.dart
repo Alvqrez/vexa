@@ -469,12 +469,12 @@ class _IconCell extends StatelessWidget {
               decoration: BoxDecoration(
                 color: selected
                     ? color.withValues(alpha: 0.18)
-                    : Colors.white.withValues(alpha: 0.04),
-                borderRadius: BorderRadius.circular(13),
+                    : context.colors.ink(0.04),
+                borderRadius: BorderRadius.circular(AppRadii.md),
                 border: Border.all(
                   color: selected
                       ? color.withValues(alpha: 0.5)
-                      : Colors.white.withValues(alpha: 0.06),
+                      : context.colors.ink(0.06),
                   width: selected ? 1.5 : 1,
                 ),
               ),

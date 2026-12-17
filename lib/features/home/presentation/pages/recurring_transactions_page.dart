@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:vexa_finance/shared/design_system/vx_dialogs.dart';
 import 'package:vexa_finance/core/utils/haptics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -6,26 +7,29 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/vexa_colors_ext.dart';
 import '../../../../core/constants/app_spacing.dart';
 import '../../../../core/providers/settings_provider.dart';
-import '../../../../core/utils/amount_formatter.dart';
 import '../../../../core/utils/id_gen.dart';
 import '../../../../shared/widgets/drag_handle.dart';
 import '../../../../shared/widgets/numeric_keypad.dart';
 import '../../domain/models/recurring_transaction.dart';
 import '../../domain/models/transaction.dart';
 import '../../domain/models/account.dart';
+import '../../domain/recurring_summary.dart';
+import '../../../../core/utils/due_label.dart';
+import 'package:intl/intl.dart';
 import '../providers/home_provider.dart';
 import '../../../wallet/domain/models/wallet_category.dart';
 import '../../../wallet/presentation/providers/wallet_provider.dart';
+import '../../../../shared/design_system/vx_components.dart';
+import '../../../../shared/design_system/vx_forms.dart';
 
 // ── Provider ──────────────────────────────────────────────────────────────────
 
 final recurringListProvider =
     StateNotifierProvider<_RecurringListNotifier, List<RecurringTransaction>>(
-  (ref) => _RecurringListNotifier(),
-);
+      (ref) => _RecurringListNotifier(),
+    );
 
-class _RecurringListNotifier
-    extends StateNotifier<List<RecurringTransaction>> {
+class _RecurringListNotifier extends StateNotifier<List<RecurringTransaction>> {
   _RecurringListNotifier() : super(const []) {
     _load();
   }
@@ -61,391 +65,367 @@ class RecurringTransactionsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final items = ref.watch(recurringListProvider);
-    final currency = ref.watch(currencySymbolProvider);
     final accounts = ref.watch(accountsProvider);
 
     return Scaffold(
       backgroundColor: c.background,
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.screenPadding, AppSpacing.lg,
-                  AppSpacing.screenPadding, 0),
-              child: Row(
-                children: [
-                  GestureDetector(
-                    onTap: () => Navigator.of(context).pop(),
-                    child: Container(
-                      width: 36, height: 36,
-                      decoration: BoxDecoration(
-                        color: c.glass,
-                        borderRadius: BorderRadius.circular(11),
-                        border: Border.all(
-                            color: c.glassBorder, width: 0.5),
-                      ),
-                      child: Icon(Icons.arrow_back_rounded,
-                          size: 18, color: c.textSecondary),
-                    ),
+      body: Stack(
+        children: [
+          const VxPageBackground(),
+          SafeArea(
+            child: Column(
+              children: [
+                VxPageHeader(
+                  title: 'Recurrentes',
+                  trailing: VxCircleButton(
+                    icon: Icons.add_rounded,
+                    label: 'Nueva recurrente',
+                    onTap: () => _showRecurringForm(context, ref, accounts),
                   ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Text('Transacciones recurrentes',
-                        style: AppTypography.headingS
-                            .copyWith(color: c.textPrimary)),
-                  ),
-                  GestureDetector(
-                    onTap: () => _showFormSheet(context, ref, accounts),
-                    child: Container(
-                      width: 36, height: 36,
-                      decoration: BoxDecoration(
-                        color: AppColors.emeraldSurface,
-                        borderRadius: BorderRadius.circular(11),
-                        border: Border.all(
-                            color: AppColors.emeraldGlow, width: 0.5),
-                      ),
-                      child: const Icon(Icons.add_rounded,
-                          size: 20, color: AppColors.emerald),
+                ),
+                Expanded(
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.screenPadding,
+                      AppSpacing.sm,
+                      AppSpacing.screenPadding,
+                      AppSpacing.xxxl,
                     ),
+                    children: [
+                      if (items.isEmpty)
+                        VxEmptyState(
+                          icon: Icons.event_repeat_rounded,
+                          color: AppColors.petroleum,
+                          title: 'Sin recurrentes',
+                          message:
+                              'Tu renta, tu sueldo o el transporte diario: se registran solos cuando abres la app.',
+                          actionLabel: 'Agregar recurrente',
+                          onAction: () =>
+                              _showRecurringForm(context, ref, accounts),
+                        )
+                      else ...[
+                        _RecurringSummary(items: items),
+                        const SizedBox(height: AppSpacing.xl),
+                        _RecurringLists(items: items),
+                      ],
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-            const SizedBox(height: AppSpacing.sm),
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.screenPadding),
-              child: Text(
-                'Se registran automáticamente cuando abres la app.',
-                style: AppTypography.labelM
-                    .copyWith(color: c.textTertiary),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xl),
-            Expanded(
-              child: items.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.repeat_rounded,
-                              size: 40, color: c.textTertiary),
-                          const SizedBox(height: AppSpacing.md),
-                          Text('Sin transacciones recurrentes',
-                              style: AppTypography.labelL
-                                  .copyWith(color: c.textTertiary)),
-                          const SizedBox(height: AppSpacing.sm),
-                          Text('Toca + para agregar una.',
-                              style: AppTypography.labelM
-                                  .copyWith(color: c.textTertiary)),
-                        ],
-                      ),
-                    )
-                  : ListView.separated(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.screenPadding),
-                      itemCount: items.length,
-                      separatorBuilder: (context2, i) =>
-                          const SizedBox(height: AppSpacing.sm),
-                      itemBuilder: (_, i) {
-                        final r = items[i];
-                        final account = accounts
-                            .where((a) => a.id == r.accountId)
-                            .firstOrNull;
-                        return _RecurringItemRow(
-                          item: r,
-                          account: account,
-                          currency: currency,
-                          onEdit: () => _showFormSheet(context, ref, accounts,
-                              existing: r),
-                          onDelete: () => ref
-                              .read(recurringListProvider.notifier)
-                              .remove(r.id),
-                        );
-                      },
-                    ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
-
-  void _showFormSheet(
-    BuildContext context,
-    WidgetRef ref,
-    List<Account> accounts, {
-    RecurringTransaction? existing,
-  }) {
-    Haptics.lightImpact();
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      useSafeArea: true,
-      builder: (_) =>
-          _RecurringFormSheet(accounts: accounts, existing: existing),
-    ).then((_) => ref.read(recurringListProvider.notifier).refresh());
-  }
 }
 
-// ── Row widget ────────────────────────────────────────────────────────────────
+void _showRecurringForm(
+  BuildContext context,
+  WidgetRef ref,
+  List<Account> accounts, {
+  RecurringTransaction? existing,
+}) {
+  Haptics.lightImpact();
+  // Read now: the caller (e.g. the detail sheet) may be gone when it closes.
+  final notifier = ref.read(recurringListProvider.notifier);
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    useSafeArea: true,
+    builder: (_) => _RecurringFormSheet(accounts: accounts, existing: existing),
+  ).then((_) => notifier.refresh());
+}
 
-class _RecurringItemRow extends ConsumerWidget {
-  const _RecurringItemRow({
-    required this.item,
-    required this.account,
-    required this.currency,
-    required this.onEdit,
-    required this.onDelete,
-  });
+/// "semanal × 2 (L-M-X)".
+String _recurringFreqLabel(RecurringTransaction item) {
+  const names = ['', 'L', 'M', 'X', 'J', 'V', 'S', 'D'];
+  final f = item.frequency.label;
+  final t = item.timesPerOccurrence;
+  final d = item.weekDays;
+  final daysLabel = d != null && d.isNotEmpty
+      ? ' (${d.map((x) => (x >= 1 && x <= 7) ? names[x] : '?').join('-')})'
+      : '';
+  return '$f${t > 1 ? ' × $t' : ''}$daysLabel';
+}
 
-  final RecurringTransaction item;
-  final Account? account;
-  final String currency;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
+// ── Summary ───────────────────────────────────────────────────────────────────
 
-  String _freqLabel() {
-    final f = item.frequency.label.toLowerCase();
-    final t = item.timesPerOccurrence;
-    final d = item.weekDays;
-    final daysLabel = d != null ? ' (${_daysStr(d)})' : '';
-    return '$f${t > 1 ? ' × $t' : ''}$daysLabel';
-  }
-
-  String _daysStr(List<int> days) {
-    const names = ['', 'L', 'M', 'X', 'J', 'V', 'S', 'D'];
-    return days.map((d) => (d >= 1 && d <= 7) ? names[d] : '?').join('-');
-  }
+class _RecurringSummary extends ConsumerWidget {
+  const _RecurringSummary({required this.items});
+  final List<RecurringTransaction> items;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final cats = ref.watch(walletCategoriesProvider);
-    final cat = resolveCategory(item.category, cats);
-    final isIncome = item.type == TransactionType.income.name;
-
     final c = context.colors;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.lg, vertical: AppSpacing.md),
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-        border: Border.all(color: c.glassBorder, width: 0.5),
-      ),
-      child: Row(
+    final sym = ref.watch(currencySymbolProvider);
+    final hide = ref.watch(hideAmountsProvider);
+    final totals = recurringMonthlyTotals(items);
+    final active = items.where((r) => r.isActive).length;
+    String money(double v) => maskMoney(hide, formatAmount(v, symbol: sym));
+
+    return VxSummaryCard(
+      eyebrow: 'Neto al mes',
+      amount: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Container(
-            width: 40, height: 40,
-            decoration: BoxDecoration(
-              color: cat.surface,
-              borderRadius: BorderRadius.circular(12),
+          Flexible(
+            child: VxAmount(
+              totals.net,
+              colorBySign: true,
+              style: AppTypography.hero.copyWith(fontSize: 40, height: 1.05),
             ),
-            child: Icon(cat.icon, size: 18, color: cat.color),
           ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
+          const SizedBox(width: AppSpacing.sm),
+          const VxProvenanceBadge(DataProvenance.estimated),
+        ],
+      ),
+      caption:
+          '$active ${active == 1 ? 'regla activa' : 'reglas activas'} · se registran al abrir la app',
+      stats: [
+        VxSummaryStat(
+          'Entra',
+          money(totals.income),
+          color: totals.income > 0 ? AppColors.positive : null,
+        ),
+        VxSummaryStat(
+          'Sale',
+          money(totals.expense),
+          color: totals.expense > 0 ? AppColors.negative : null,
+        ),
+      ],
+      footer: Text(
+        'Promedio mensual según la frecuencia de cada regla; los meses no tienen los mismos días.',
+        style: AppTypography.labelS.copyWith(color: c.textTertiary),
+      ),
+    );
+  }
+}
+
+// ── Lists ─────────────────────────────────────────────────────────────────────
+
+class _RecurringLists extends StatelessWidget {
+  const _RecurringLists({required this.items});
+  final List<RecurringTransaction> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final groups = groupRecurring(items, DateTime.now());
+    final sections = <Widget>[
+      if (groups.soon.isNotEmpty)
+        _RecurringGroup(title: 'Próximos 7 días', items: groups.soon),
+      if (groups.later.isNotEmpty)
+        _RecurringGroup(title: 'Más adelante', items: groups.later),
+      if (groups.paused.isNotEmpty)
+        _RecurringGroup(title: 'En pausa', items: groups.paused),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < sections.length; i++) ...[
+          if (i > 0) const SizedBox(height: AppSpacing.xl),
+          sections[i],
+        ],
+      ],
+    );
+  }
+}
+
+class _RecurringGroup extends ConsumerWidget {
+  const _RecurringGroup({required this.title, required this.items});
+  final String title;
+  final List<RecurringTransaction> items;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sym = ref.watch(currencySymbolProvider);
+    final hide = ref.watch(hideAmountsProvider);
+    final cats = ref.watch(walletCategoriesProvider);
+    final accounts = ref.watch(accountsProvider);
+    final now = DateTime.now();
+    return VxSettingsSection(
+      title: title,
+      trailingTitle: '${items.length}',
+      dividerIndent: kVxItemDividerIndent,
+      children: [
+        for (final r in items)
+          Builder(
+            builder: (context) {
+              final cat = resolveCategory(r.category, cats);
+              final isIncome = r.type == TransactionType.income.name;
+              final account = accounts
+                  .where((a) => a.id == r.accountId)
+                  .firstOrNull;
+              return VxItemRow(
+                icon: cat.icon,
+                color: cat.color,
+                title: r.merchant,
+                subtitle: [
+                  r.isActive ? dueLabel(r.nextDate, now) : 'En pausa',
+                  _recurringFreqLabel(r),
+                  if (account != null) account.name,
+                ].join(' · '),
+                amount: maskMoney(
+                  hide,
+                  formatAmount(
+                    isIncome ? r.amount : -r.amount,
+                    symbol: sym,
+                    signed: true,
+                  ),
+                ),
+                amountColor: isIncome ? AppColors.positive : null,
+                dimmed: !r.isActive,
+                onTap: () => showModalBottomSheet(
+                  context: context,
+                  isScrollControlled: true,
+                  backgroundColor: Colors.transparent,
+                  useSafeArea: true,
+                  builder: (_) => _RecurringDetailSheet(itemId: r.id),
+                ),
+              );
+            },
+          ),
+      ],
+    );
+  }
+}
+
+// ── Detail sheet ──────────────────────────────────────────────────────────────
+
+class _RecurringDetailSheet extends ConsumerWidget {
+  const _RecurringDetailSheet({required this.itemId});
+  final String itemId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final item = ref
+        .watch(recurringListProvider)
+        .where((x) => x.id == itemId)
+        .firstOrNull;
+    if (item == null) return const SizedBox.shrink();
+    final sym = ref.watch(currencySymbolProvider);
+    final hide = ref.watch(hideAmountsProvider);
+    final cats = ref.watch(walletCategoriesProvider);
+    final accounts = ref.watch(accountsProvider);
+    final cat = resolveCategory(item.category, cats);
+    final account = accounts.where((a) => a.id == item.accountId).firstOrNull;
+    final isIncome = item.type == TransactionType.income.name;
+    String money(double v, {bool signed = false}) =>
+        maskMoney(hide, formatAmount(v, symbol: sym, signed: signed));
+
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.88,
+        ),
+        child: VxSheetSurface(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.md,
+              AppSpacing.lg,
+              AppSpacing.xl,
+            ),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(item.merchant,
-                    style: AppTypography.labelL
-                        .copyWith(color: c.textPrimary)),
+                const Center(child: DragHandle()),
+                const SizedBox(height: AppSpacing.lg),
+                Center(child: VxGlyph(cat.icon, color: cat.color, size: 72)),
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  item.merchant,
+                  textAlign: TextAlign.center,
+                  style: AppTypography.headingM.copyWith(color: c.textPrimary),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  money(isIncome ? item.amount : -item.amount, signed: true),
+                  textAlign: TextAlign.center,
+                  style: AppTypography.headingL.copyWith(
+                    color: isIncome ? AppColors.positive : c.textPrimary,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
                 const SizedBox(height: 2),
-                Row(
-                  children: [
-                    Text(_freqLabel(),
-                        style: AppTypography.labelS
-                            .copyWith(color: c.textTertiary)),
-                    if (account != null) ...[
-                      Text(' · ',
-                          style: TextStyle(color: c.textTertiary)),
-                      Text(account!.name,
-                          style: AppTypography.labelS
-                              .copyWith(color: c.textTertiary)),
+                Text(
+                  '≈ ${money(recurringMonthlyAmount(item))} al mes',
+                  textAlign: TextAlign.center,
+                  style: AppTypography.labelM.copyWith(color: c.textTertiary),
+                ),
+                const SizedBox(height: AppSpacing.xl),
+                VxGlass(
+                  child: Column(
+                    children: [
+                      VxInfoRow(
+                        label: 'Frecuencia',
+                        value: _recurringFreqLabel(item),
+                      ),
+                      const VxRowDivider(),
+                      VxInfoRow(
+                        label: item.isActive ? 'Próxima' : 'Estado',
+                        value: item.isActive
+                            ? '${DateFormat("d 'de' MMMM yyyy", 'es').format(item.nextDate)} · ${dueLabel(item.nextDate, DateTime.now())}'
+                            : 'En pausa',
+                      ),
+                      const VxRowDivider(),
+                      VxInfoRow(label: 'Categoría', value: cat.name),
+                      if (account != null) ...[
+                        const VxRowDivider(),
+                        VxInfoRow(label: 'Cuenta', value: account.name),
+                      ],
+                      if (item.note != null &&
+                          item.note!.trim().isNotEmpty) ...[
+                        const VxRowDivider(),
+                        VxInfoRow(
+                          label: 'Nota',
+                          value: item.note!,
+                          multiline: true,
+                        ),
+                      ],
                     ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                VxSettingsSection(
+                  children: [
+                    VxSettingsRow(
+                      icon: Icons.edit_rounded,
+                      label: 'Editar recurrente',
+                      color: AppColors.petroleum,
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        _showRecurringForm(
+                          context,
+                          ref,
+                          accounts,
+                          existing: item,
+                        );
+                      },
+                    ),
+                    VxSettingsRow(
+                      icon: Icons.delete_outline_rounded,
+                      label: 'Eliminar recurrente',
+                      color: AppColors.negative,
+                      destructive: true,
+                      onTap: () {
+                        final notifier = ref.read(
+                          recurringListProvider.notifier,
+                        );
+                        Navigator.of(context).pop();
+                        notifier.remove(item.id);
+                      },
+                    ),
                   ],
                 ),
               ],
             ),
           ),
-          Text(
-            '${isIncome ? '+' : '-'}$currency${item.amount.toStringAsFixed(2)}',
-            style: AppTypography.labelL.copyWith(
-              color: isIncome ? AppColors.positive : c.textPrimary,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          GestureDetector(
-            onTap: () {
-              Haptics.selectionClick();
-              showModalBottomSheet(
-                context: context,
-                isScrollControlled: true,
-                backgroundColor: Colors.transparent,
-                builder: (_) => _RecurringActionSheet(
-                  item: item,
-                  currency: currency,
-                  onEdit: onEdit,
-                  onDelete: onDelete,
-                ),
-              );
-            },
-            child: Container(
-              width: 30, height: 30,
-              decoration: BoxDecoration(
-                color: c.glass,
-                borderRadius: BorderRadius.circular(9),
-              ),
-              child: Icon(Icons.more_vert_rounded,
-                  size: 14, color: c.textSecondary),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── Recurring action sheet ────────────────────────────────────────────────────
-
-class _RecurringActionSheet extends ConsumerWidget {
-  const _RecurringActionSheet({
-    required this.item,
-    required this.currency,
-    required this.onEdit,
-    required this.onDelete,
-  });
-
-  final RecurringTransaction item;
-  final String currency;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final cats = ref.watch(walletCategoriesProvider);
-    final cat = resolveCategory(item.category, cats);
-    final isIncome = item.type == TransactionType.income.name;
-
-    final c = context.colors;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(
-          AppSpacing.xxl, AppSpacing.md, AppSpacing.xxl, AppSpacing.xxl),
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(AppSpacing.cardRadiusL)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Center(
-            child: Container(
-              width: 36, height: 4,
-              margin: const EdgeInsets.only(bottom: AppSpacing.xl),
-              decoration: BoxDecoration(
-                color: c.textTertiary.withValues(alpha: 0.4),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
-          Row(
-            children: [
-              Container(
-                width: 44, height: 44,
-                decoration: BoxDecoration(
-                  color: cat.surface,
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: Icon(cat.icon, size: 22, color: cat.color),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(item.merchant,
-                      style: AppTypography.headingS
-                          .copyWith(color: c.textPrimary)),
-                  Text(
-                    '${isIncome ? '+' : '-'}$currency${item.amount.toStringAsFixed(2)}',
-                    style: AppTypography.labelM
-                        .copyWith(color: c.textTertiary),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.xxl),
-          _RecurringActionTile(
-            icon: Icons.edit_rounded,
-            label: 'Editar recurrente',
-            color: AppColors.petroleum,
-            onTap: () {
-              Navigator.of(context).pop();
-              onEdit();
-            },
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          _RecurringActionTile(
-            icon: Icons.delete_outline_rounded,
-            label: 'Eliminar recurrente',
-            color: AppColors.negative,
-            onTap: () {
-              onDelete();
-              Navigator.of(context).pop();
-            },
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _RecurringActionTile extends StatelessWidget {
-  const _RecurringActionTile({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.onTap,
-  });
-  final IconData icon;
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () {
-        Haptics.selectionClick();
-        onTap();
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg, vertical: AppSpacing.md),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-          border: Border.all(color: color.withValues(alpha: 0.15), width: 0.5),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 34, height: 34,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(icon, size: 16, color: color),
-            ),
-            const SizedBox(width: AppSpacing.md),
-            Text(label, style: AppTypography.labelL.copyWith(color: color)),
-          ],
         ),
       ),
     );
@@ -477,6 +457,15 @@ class _RecurringFormSheetState extends ConsumerState<_RecurringFormSheet> {
   bool _isSubmitting = false;
 
   static const _dayLabels = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+  static const _dayNames = [
+    'Lunes',
+    'Martes',
+    'Miércoles',
+    'Jueves',
+    'Viernes',
+    'Sábado',
+    'Domingo',
+  ];
 
   @override
   void initState() {
@@ -484,22 +473,28 @@ class _RecurringFormSheetState extends ConsumerState<_RecurringFormSheet> {
     final e = widget.existing;
     _nameCtrl = TextEditingController(text: e?.merchant ?? '');
     _amountNotifier = ValueNotifier<String>(
-        e != null ? e.amount.toStringAsFixed(2) : '');
+      e != null ? e.amount.toStringAsFixed(2) : '',
+    );
     _type = e != null
-        ? TransactionType.values.firstWhere((t) => t.name == e.type,
-            orElse: () => TransactionType.expense)
+        ? TransactionType.values.firstWhere(
+            (t) => t.name == e.type,
+            orElse: () => TransactionType.expense,
+          )
         : TransactionType.expense;
     final cats = ref.read(walletCategoriesProvider);
     _cat = e != null
         ? resolveCategory(e.category, cats)
-        : cats.firstWhere((c) => c.type == WalletCategoryType.expense,
-            orElse: () => cats.first);
+        : cats.firstWhere(
+            (c) => c.type == WalletCategoryType.expense,
+            orElse: () => cats.first,
+          );
     _freq = e?.frequency ?? RecurrenceFrequency.daily;
     _times = e?.timesPerOccurrence ?? 1;
     _weekDays = e?.weekDays != null
         ? Set<int>.from(e!.weekDays!)
         : {1, 2, 3, 4, 5};
-    _accountId = e?.accountId ??
+    _accountId =
+        e?.accountId ??
         (widget.accounts.isNotEmpty ? widget.accounts.first.id : null);
   }
 
@@ -513,230 +508,44 @@ class _RecurringFormSheetState extends ConsumerState<_RecurringFormSheet> {
   Color get _typeColor =>
       _type == TransactionType.income ? AppColors.positive : AppColors.negative;
 
-  void _showCategorySheet(List<WalletCategory> cats) {
-    Haptics.selectionClick();
-    final c = context.colors;
-    final bottom = MediaQuery.of(context).padding.bottom;
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => Container(
-        constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * 0.75),
-        decoration: BoxDecoration(
-          color: c.card,
-          borderRadius: const BorderRadius.vertical(
-              top: Radius.circular(AppSpacing.cardRadiusL)),
-        ),
-        padding: EdgeInsets.only(bottom: bottom + AppSpacing.lg),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const DragHandle(),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.screenPadding, 4, AppSpacing.screenPadding, 8),
-              child: Text('Categoría',
-                  style: AppTypography.headingS.copyWith(color: c.textPrimary)),
-            ),
-            Flexible(
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    ...cats.map((cat) {
-                      final sel = cat.id == _cat.id;
-                      return GestureDetector(
-                        onTap: () {
-                          Haptics.selectionClick();
-                          setState(() => _cat = cat);
-                          Navigator.pop(context);
-                        },
-                        behavior: HitTestBehavior.opaque,
-                        child: Container(
-                          margin: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.screenPadding, vertical: 3),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 12),
-                          decoration: BoxDecoration(
-                            color: sel
-                                ? cat.color.withValues(alpha: 0.12)
-                                : Colors.transparent,
-                            borderRadius:
-                                BorderRadius.circular(AppSpacing.cardRadius),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(cat.icon, size: 18, color: cat.color),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                  child: Text(cat.name,
-                                      style: AppTypography.labelL
-                                          .copyWith(color: c.textPrimary))),
-                              if (sel)
-                                Icon(Icons.check_circle_rounded,
-                                    size: 18, color: cat.color),
-                            ],
-                          ),
-                        ),
-                      );
-                    }),
-                    const SizedBox(height: AppSpacing.md),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+  Future<void> _pickCategory(List<WalletCategory> cats) async {
+    final id = await showVxOptions<String>(
+      context,
+      title: 'Categoría',
+      selected: _cat.id,
+      options: [
+        for (final cat in cats)
+          VxOption(cat.id, cat.name, icon: cat.icon, color: cat.color),
+      ],
     );
+    if (id == null || !mounted) return;
+    setState(() => _cat = cats.firstWhere((x) => x.id == id));
   }
 
-  void _showFrequencySheet() {
-    Haptics.selectionClick();
-    final c = context.colors;
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => Container(
-        decoration: BoxDecoration(
-          color: c.card,
-          borderRadius: const BorderRadius.vertical(
-              top: Radius.circular(AppSpacing.cardRadiusL)),
-        ),
-        padding: EdgeInsets.only(
-            bottom: MediaQuery.of(context).padding.bottom + AppSpacing.lg),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const DragHandle(),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.screenPadding, 4, AppSpacing.screenPadding, 8),
-              child: Text('Frecuencia',
-                  style: AppTypography.headingS.copyWith(color: c.textPrimary)),
-            ),
-            ...RecurrenceFrequency.values.map((f) {
-              final sel = f == _freq;
-              return GestureDetector(
-                onTap: () {
-                  Haptics.selectionClick();
-                  setState(() => _freq = f);
-                  Navigator.pop(context);
-                },
-                behavior: HitTestBehavior.opaque,
-                child: Container(
-                  margin: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.screenPadding, vertical: 3),
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 14, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: sel ? AppColors.emeraldSurface : Colors.transparent,
-                    borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.repeat_rounded,
-                          size: 18,
-                          color: sel ? AppColors.emerald : c.textTertiary),
-                      const SizedBox(width: 12),
-                      Expanded(
-                          child: Text(f.label,
-                              style: AppTypography.labelL
-                                  .copyWith(color: c.textPrimary))),
-                      if (sel)
-                        const Icon(Icons.check_circle_rounded,
-                            size: 18, color: AppColors.emerald),
-                    ],
-                  ),
-                ),
-              );
-            }),
-            const SizedBox(height: AppSpacing.md),
-          ],
-        ),
-      ),
+  Future<void> _pickFrequency() async {
+    final f = await showVxOptions<RecurrenceFrequency>(
+      context,
+      title: 'Frecuencia',
+      selected: _freq,
+      options: [
+        for (final f in RecurrenceFrequency.values)
+          VxOption(f, f.label, icon: Icons.repeat_rounded),
+      ],
     );
+    if (f != null && mounted) setState(() => _freq = f);
   }
 
-  void _showAccountSheet() {
-    if (widget.accounts.isEmpty) return;
-    Haptics.selectionClick();
-    final c = context.colors;
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => Container(
-        decoration: BoxDecoration(
-          color: c.surface,
-          borderRadius: const BorderRadius.vertical(
-              top: Radius.circular(AppSpacing.cardRadiusL)),
-        ),
-        padding: EdgeInsets.only(
-            bottom: MediaQuery.of(context).padding.bottom + AppSpacing.lg,
-            top: AppSpacing.lg),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.screenPadding),
-              child: Text('Cuenta',
-                  style: TextStyle(
-                      color: c.textPrimary,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700)),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            ...widget.accounts.map((a) {
-              final sel = a.id == _accountId;
-              return GestureDetector(
-                onTap: () {
-                  Haptics.selectionClick();
-                  setState(() => _accountId = a.id);
-                  Navigator.pop(context);
-                },
-                behavior: HitTestBehavior.opaque,
-                child: Container(
-                  margin: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.screenPadding, vertical: 3),
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 14, vertical: 11),
-                  decoration: BoxDecoration(
-                    color: sel
-                        ? a.color.withValues(alpha: 0.10)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-                    border: Border.all(
-                      color: sel
-                          ? a.color.withValues(alpha: 0.30)
-                          : Colors.transparent,
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(a.icon.iconData, size: 18, color: a.color),
-                      const SizedBox(width: 12),
-                      Expanded(
-                          child: Text(a.name,
-                              style: AppTypography.labelL
-                                  .copyWith(color: c.textPrimary))),
-                      if (sel)
-                        Icon(Icons.check_circle_rounded,
-                            size: 18, color: a.color),
-                    ],
-                  ),
-                ),
-              );
-            }),
-          ],
-        ),
-      ),
+  Future<void> _pickAccount() async {
+    final id = await showVxOptions<String>(
+      context,
+      title: 'Cuenta',
+      selected: _accountId,
+      options: [
+        for (final a in widget.accounts)
+          VxOption(a.id, a.name, icon: a.icon.iconData, color: a.color),
+      ],
     );
+    if (id != null && mounted) setState(() => _accountId = id);
   }
 
   Future<void> _submit() async {
@@ -749,22 +558,20 @@ class _RecurringFormSheetState extends ConsumerState<_RecurringFormSheet> {
       Haptics.heavyImpact();
       setState(() => _nameError = nameInvalid);
       if (mounted) {
-        final c = context.colors;
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(
-              nameInvalid
-                  ? 'Ingresa un concepto.'
-                  : 'Ingresa un monto válido mayor a cero.',
-              style: AppTypography.labelM.copyWith(color: c.textPrimary)),
-          backgroundColor: c.card,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppSpacing.cardRadius)),
-        ));
+        await showVxCannot(
+          context,
+          title: nameInvalid ? 'Falta el concepto' : 'Falta el monto',
+          message: nameInvalid
+              ? 'Escribe qué es este movimiento (ej. Gimnasio).'
+              : 'Escribe un monto mayor a cero.',
+        );
       }
       return;
     }
-    setState(() { _isSubmitting = true; _nameError = false; });
+    setState(() {
+      _isSubmitting = true;
+      _nameError = false;
+    });
     try {
       final now = DateTime.now();
       final today = DateTime(now.year, now.month, now.day);
@@ -802,380 +609,209 @@ class _RecurringFormSheetState extends ConsumerState<_RecurringFormSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final bottom = MediaQuery.of(context).viewInsets.bottom;
-    final showDays = _freq == RecurrenceFrequency.daily ||
+    final showDays =
+        _freq == RecurrenceFrequency.daily ||
         _freq == RecurrenceFrequency.weekly;
     final isEdit = widget.existing != null;
     final c = context.colors;
     final cats = ref.watch(walletCategoriesProvider);
     final currency = ref.watch(currencySymbolProvider);
-    final account =
-        widget.accounts.where((a) => a.id == _accountId).firstOrNull;
+    final account = widget.accounts
+        .where((a) => a.id == _accountId)
+        .firstOrNull;
 
-    return Container(
-      padding: EdgeInsets.fromLTRB(20, 10, 20, bottom),
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(AppSpacing.cardRadiusL)),
+    return VxFormSheet(
+      title: isEdit ? 'Editar recurrente' : 'Nueva recurrente',
+      help: const VxHelp(
+        'Movimientos recurrentes',
+        'Cada vez que llega la fecha, Vexa registra el movimiento por ti. Si '
+            'la app estuvo cerrada, registra los pendientes con su fecha '
+            'real. Puedes pausarlo o borrarlo cuando quieras.',
       ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+      footer: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.screenPadding,
+        ),
+        child: ValueListenableBuilder<String>(
+          valueListenable: _amountNotifier,
+          builder: (_, raw, _) => NumericKeypad(
+            value: raw,
+            onValueChanged: (v) => _amountNotifier.value = v,
+            confirmColor: AppColors.accent,
+            onConfirm: _submit,
+            keyHeight: 44,
+            confirmHeight: 48,
+          ),
+        ),
+      ),
+      children: [
+        VxSegmented<TransactionType>(
+          segments: const [
+            (TransactionType.expense, 'Gasto'),
+            (TransactionType.income, 'Ingreso'),
+          ],
+          selected: _type,
+          onChanged: (t) => setState(() => _type = t),
+        ),
+        ValueListenableBuilder<String>(
+          valueListenable: _amountNotifier,
+          builder: (_, raw, _) => VxAmountHero(
+            raw: raw,
+            currency: currency,
+            label: _type == TransactionType.income
+                ? 'Entra cada vez'
+                : 'Sale cada vez',
+            color: raw.isEmpty ? null : _typeColor,
+          ),
+        ),
+        VxFormSection(
+          dividerIndent: kVxItemDividerIndent - 8,
           children: [
-            const DragHandle(),
-            Text(isEdit ? 'Editar recurrente' : 'Nueva recurrente',
-                style: AppTypography.headingS.copyWith(color: c.textPrimary)),
-            const SizedBox(height: 12),
-
-            // Concepto
-            _Field(
+            VxFormTextRow(
+              label: 'Concepto',
               controller: _nameCtrl,
               hint: 'ej. Transporte, Gimnasio…',
-              icon: Icons.label_outline_rounded,
-              autofocus: !isEdit,
-              hasError: _nameError,
+              errorText: _nameError ? 'Ingresa un concepto.' : null,
+              leading: VxGlyph(_cat.icon, color: _cat.color, size: 32),
             ),
-            const SizedBox(height: 10),
-
-            // Tipo (ingreso / gasto)
-            Row(
-              children: TransactionType.values.map((t) {
-                final sel = t == _type;
-                final color = t == TransactionType.income
-                    ? AppColors.positive
-                    : AppColors.negative;
-                return Expanded(
-                  child: Padding(
-                    padding: EdgeInsets.only(
-                        right: t == TransactionType.income ? 4 : 0),
-                    child: GestureDetector(
+            VxSettingsRow(
+              icon: Icons.repeat_rounded,
+              color: AppColors.accent,
+              label: 'Frecuencia',
+              value: _freq.label,
+              onTap: _pickFrequency,
+            ),
+          ],
+        ),
+        if (showDays)
+          VxFormSection(
+            title: 'Repetición',
+            help: const VxHelp(
+              'Repetición',
+              'Movimientos por fecha: cuántos registra Vexa cada vez que toca '
+                  '(por ejemplo, 2 pasajes de transporte al día).\n\n'
+                  'Días: en qué días de la semana aplica. Sin días marcados, '
+                  'se repite según la frecuencia.',
+            ),
+            children: [
+              VxSettingsRow(
+                icon: Icons.exposure_plus_1_rounded,
+                color: AppColors.petroleum,
+                label: 'Movimientos por fecha',
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    VxCircleButton(
+                      icon: Icons.remove_rounded,
+                      label: 'Menos',
+                      size: 32,
                       onTap: () {
-                        Haptics.selectionClick();
-                        setState(() => _type = t);
+                        if (_times > 1) setState(() => _times--);
                       },
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 160),
-                        padding: const EdgeInsets.symmetric(vertical: 13),
-                        decoration: BoxDecoration(
-                          color: sel ? color.withValues(alpha: 0.12) : c.glass,
-                          borderRadius:
-                              BorderRadius.circular(AppSpacing.cardRadius),
-                          border: Border.all(
-                            color: sel
-                                ? color.withValues(alpha: 0.4)
-                                : c.glassBorder,
-                          ),
-                        ),
-                        child: Text(
-                          t == TransactionType.income ? 'Ingreso' : 'Gasto',
-                          textAlign: TextAlign.center,
-                          style: AppTypography.labelS.copyWith(
-                            color: sel ? color : c.textTertiary,
-                            fontWeight:
-                                sel ? FontWeight.w600 : FontWeight.w400,
-                          ),
+                    ),
+                    SizedBox(
+                      width: 36,
+                      child: Text(
+                        '$_times',
+                        textAlign: TextAlign.center,
+                        style: AppTypography.headingS.copyWith(
+                          color: c.textPrimary,
                         ),
                       ),
                     ),
-                  ),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 12),
-
-            // Chips (izq) | Monto (der)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _RecChip(
-                        icon: _cat.icon,
-                        label: _cat.name,
-                        color: _cat.color,
-                        onTap: () => _showCategorySheet(cats),
-                      ),
-                      const SizedBox(height: 6),
-                      _RecChip(
-                        icon: Icons.repeat_rounded,
-                        label: _freq.label,
-                        color: AppColors.emerald,
-                        onTap: _showFrequencySheet,
-                      ),
-                      if (widget.accounts.isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        _RecChip(
-                          icon: account?.icon.iconData ??
-                              Icons.account_balance_wallet_rounded,
-                          label: account?.name ?? 'Sin cuenta',
-                          color: account?.color ?? c.textTertiary,
-                          onTap: _showAccountSheet,
-                        ),
-                      ],
-                    ],
-                  ),
+                    VxCircleButton(
+                      icon: Icons.add_rounded,
+                      label: 'Más',
+                      size: 32,
+                      onTap: () => setState(() => _times++),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 12),
-                ValueListenableBuilder<String>(
-                  valueListenable: _amountNotifier,
-                  builder: (_, raw, _) {
-                    final split = splitAmount(raw.isEmpty ? '0' : raw);
-                    return Align(
-                      alignment: Alignment.centerRight,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerRight,
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.only(top: 6),
-                              child: Text(currency,
-                                  style: TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w700,
-                                      color: _typeColor.withValues(alpha: 0.65),
-                                      height: 1)),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Row(
+                  children: List.generate(7, (i) {
+                    final day = i + 1;
+                    final sel = _weekDays.contains(day);
+                    return Expanded(
+                      child: Semantics(
+                        button: true,
+                        selected: sel,
+                        label: _dayNames[i],
+                        excludeSemantics: true,
+                        child: GestureDetector(
+                          onTap: () {
+                            Haptics.selectionClick();
+                            setState(() {
+                              if (sel) {
+                                _weekDays.remove(day);
+                              } else {
+                                _weekDays.add(day);
+                              }
+                            });
+                          },
+                          child: AnimatedContainer(
+                            duration: AppMotion.enabled
+                                ? const Duration(milliseconds: 160)
+                                : Duration.zero,
+                            margin: const EdgeInsets.symmetric(horizontal: 3),
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: sel ? AppColors.accent : c.ink(0.06),
+                              shape: BoxShape.circle,
                             ),
-                            const SizedBox(width: 2),
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.baseline,
-                              textBaseline: TextBaseline.alphabetic,
-                              children: [
-                                Text(split.integer,
-                                    style: TextStyle(
-                                        fontSize: 46,
-                                        fontWeight: FontWeight.w800,
-                                        color: _typeColor,
-                                        letterSpacing: -1.5,
-                                        height: 1)),
-                                Text(split.decimal,
-                                    style: TextStyle(
-                                        fontSize: 24,
-                                        fontWeight: FontWeight.w700,
-                                        color: _typeColor.withValues(alpha: 0.45),
-                                        letterSpacing: -0.5,
-                                        height: 1)),
-                              ],
+                            child: Center(
+                              child: Text(
+                                _dayLabels[i],
+                                style: AppTypography.labelM.copyWith(
+                                  color: sel ? Colors.white : c.textSecondary,
+                                  fontWeight: sel
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                ),
+                              ),
                             ),
-                          ],
+                          ),
                         ),
                       ),
                     );
-                  },
+                  }),
                 ),
-              ],
-            ),
-
-            if (showDays) ...[
-              const SizedBox(height: 12),
-              // Veces por día/semana
-              Row(
-                children: [
-                  _Label('Veces por ${_freq == RecurrenceFrequency.daily ? 'día' : 'semana'}'),
-                  const Spacer(),
-                  GestureDetector(
-                    onTap: () {
-                      if (_times > 1) setState(() => _times--);
-                    },
-                    child: Container(
-                      width: 32, height: 32,
-                      decoration: BoxDecoration(
-                        color: c.glass,
-                        borderRadius: BorderRadius.circular(9),
-                        border: Border.all(color: c.glassBorder, width: 0.5),
-                      ),
-                      child: Icon(Icons.remove_rounded,
-                          size: 16, color: c.textSecondary),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    child: Text('$_times',
-                        style: AppTypography.headingS
-                            .copyWith(color: c.textPrimary)),
-                  ),
-                  GestureDetector(
-                    onTap: () => setState(() => _times++),
-                    child: Container(
-                      width: 32, height: 32,
-                      decoration: BoxDecoration(
-                        color: c.glass,
-                        borderRadius: BorderRadius.circular(9),
-                        border: Border.all(color: c.glassBorder, width: 0.5),
-                      ),
-                      child: Icon(Icons.add_rounded,
-                          size: 16, color: c.textSecondary),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              _Label('Días'),
-              const SizedBox(height: 6),
-              Row(
-                children: List.generate(7, (i) {
-                  final day = i + 1;
-                  final sel = _weekDays.contains(day);
-                  return Expanded(
-                    child: GestureDetector(
-                      onTap: () {
-                        Haptics.selectionClick();
-                        setState(() {
-                          if (sel) {
-                            _weekDays.remove(day);
-                          } else {
-                            _weekDays.add(day);
-                          }
-                        });
-                      },
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 160),
-                        margin: const EdgeInsets.symmetric(horizontal: 2),
-                        height: 34,
-                        decoration: BoxDecoration(
-                          color: sel ? AppColors.emeraldSurface : c.glass,
-                          borderRadius: BorderRadius.circular(9),
-                          border: Border.all(
-                            color: sel
-                                ? AppColors.emerald.withValues(alpha: 0.4)
-                                : c.glassBorder,
-                          ),
-                        ),
-                        child: Center(
-                          child: Text(_dayLabels[i],
-                              style: AppTypography.labelM.copyWith(
-                                color: sel ? AppColors.emerald : c.textTertiary,
-                                fontWeight:
-                                    sel ? FontWeight.w700 : FontWeight.w400,
-                              )),
-                        ),
-                      ),
-                    ),
-                  );
-                }),
               ),
             ],
-
-            const SizedBox(height: 8),
-
-            ValueListenableBuilder<String>(
-              valueListenable: _amountNotifier,
-              builder: (_, raw, _) => NumericKeypad(
-                value: raw,
-                onValueChanged: (v) => _amountNotifier.value = v,
-                confirmColor: _typeColor,
-                onConfirm: _submit,
-                keyHeight: 44,
-                confirmHeight: 48,
-              ),
-            ),
-            SizedBox(height: MediaQuery.of(context).padding.bottom + 8),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _RecChip extends StatelessWidget {
-  const _RecChip({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.onTap,
-  });
-  final IconData icon;
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: color.withValues(alpha: 0.22), width: 0.5),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
+          ),
+        VxMoreOptions(
+          summary: widget.accounts.isNotEmpty
+              ? '${_cat.name} · ${account?.name ?? 'Sin cuenta'}'
+              : _cat.name,
+          label: 'Categoría y cuenta',
           children: [
-            Icon(icon, size: 13, color: color),
-            const SizedBox(width: 5),
-            Flexible(
-              child: Text(label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontSize: 12, fontWeight: FontWeight.w500, color: color)),
+            VxFormSection(
+              dividerIndent: kVxItemDividerIndent - 8,
+              children: [
+                VxSettingsRow(
+                  icon: _cat.icon,
+                  color: _cat.color,
+                  label: 'Categoría',
+                  value: _cat.name,
+                  onTap: () => _pickCategory(cats),
+                ),
+                if (widget.accounts.isNotEmpty)
+                  VxSettingsRow(
+                    icon:
+                        account?.icon.iconData ??
+                        Icons.account_balance_wallet_rounded,
+                    color: account?.color ?? c.textTertiary,
+                    label: 'Cuenta',
+                    value: account?.name ?? 'Sin cuenta',
+                    onTap: _pickAccount,
+                  ),
+              ],
             ),
-            const SizedBox(width: 3),
-            Icon(Icons.expand_more_rounded,
-                size: 13, color: color.withValues(alpha: 0.7)),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _Label extends StatelessWidget {
-  const _Label(this.text);
-  final String text;
-  @override
-  Widget build(BuildContext context) => Text(text,
-      style: AppTypography.labelM.copyWith(
-          color: context.colors.textSecondary, fontWeight: FontWeight.w600));
-}
-
-class _Field extends StatelessWidget {
-  const _Field({
-    required this.controller,
-    required this.hint,
-    required this.icon,
-    this.autofocus = false,
-    this.hasError = false,
-  });
-  final TextEditingController controller;
-  final String hint;
-  final IconData icon;
-  final bool autofocus;
-  final bool hasError;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      decoration: BoxDecoration(
-        color: hasError ? AppColors.negative.withValues(alpha: 0.06) : c.glass,
-        borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-        border: Border.all(
-          color: hasError ? AppColors.negative.withValues(alpha: 0.5) : c.glassBorder,
-          width: hasError ? 1.0 : 0.5,
-        ),
-      ),
-      child: TextField(
-        controller: controller,
-        autofocus: autofocus,
-
-        style: TextStyle(color: c.textPrimary, fontSize: 14),
-        decoration: InputDecoration(
-          hintText: hint,
-          hintStyle: TextStyle(color: c.textTertiary, fontSize: 14),
-          prefixIcon: Icon(icon, size: 18, color: c.textTertiary),
-          border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.lg, vertical: AppSpacing.md),
-        ),
-      ),
+      ],
     );
   }
 }

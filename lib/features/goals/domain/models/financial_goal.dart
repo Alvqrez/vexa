@@ -1,5 +1,14 @@
 import 'package:flutter/material.dart';
 
+/// Longest goal note kept, in characters.
+const kGoalNoteMaxLength = 280;
+
+/// Trims a goal note; empty means no note.
+String? normalizeGoalNote(String? raw) {
+  final t = raw?.trim();
+  return (t == null || t.isEmpty) ? null : t;
+}
+
 class FinancialGoal {
   const FinancialGoal({
     required this.id,
@@ -29,8 +38,18 @@ class FinancialGoal {
 
   String get deadlineLabel {
     final months = [
-      'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun',
-      'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic',
+      'Ene',
+      'Feb',
+      'Mar',
+      'Abr',
+      'May',
+      'Jun',
+      'Jul',
+      'Ago',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dic',
     ];
     return '${months[deadline.month - 1]} ${deadline.year}';
   }
@@ -48,6 +67,7 @@ class FinancialGoal {
     double? target,
     DateTime? deadline,
     String? note,
+    bool clearNote = false,
     bool? completed,
   }) {
     return FinancialGoal(
@@ -58,7 +78,7 @@ class FinancialGoal {
       current: current ?? this.current,
       target: target ?? this.target,
       deadline: deadline ?? this.deadline,
-      note: note ?? this.note,
+      note: clearNote ? null : (note ?? this.note),
       completed: completed ?? this.completed,
     );
   }

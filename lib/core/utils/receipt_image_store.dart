@@ -48,8 +48,7 @@ class ReceiptImageStore {
           ? picked.path.substring(picked.path.lastIndexOf('.'))
           : '.jpg';
       final name = '${const Uuid().v4()}$ext';
-      await File(picked.path)
-          .copy('${dir.path}${Platform.pathSeparator}$name');
+      await File(picked.path).copy('${dir.path}${Platform.pathSeparator}$name');
       return name;
     } catch (e) {
       debugPrint('ReceiptImageStore.persist error: $e');

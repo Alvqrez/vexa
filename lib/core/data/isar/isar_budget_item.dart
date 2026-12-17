@@ -11,5 +11,8 @@ class IsarBudgetItem {
   late int iconCodePoint;
   late int colorValue;
   late double limit;
-  String? categoryStr;  // TransactionCategory.name — null for custom
+
+  /// Source of truth since money migration v1 (integer cents).
+  int? limitCents;
+  String? categoryStr; // TransactionCategory.name — null for custom
 }

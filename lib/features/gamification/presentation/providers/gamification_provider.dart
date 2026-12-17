@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../domain/models/streak.dart';
+import '../../domain/streak_calendar.dart';
 import '../../../../core/data/local_prefs_service.dart';
 
 // ── Streak ────────────────────────────────────────────────────────────────────
@@ -52,9 +53,13 @@ class StreakNotifier extends StateNotifier<Streak> {
       LocalPrefsService.setInt('streak_current', state.currentStreak),
       LocalPrefsService.setInt('streak_longest', state.longestStreak),
       LocalPrefsService.setString(
-          'streak_last_active', state.lastActiveDate.toIso8601String()),
+        'streak_last_active',
+        state.lastActiveDate.toIso8601String(),
+      ),
       LocalPrefsService.setString(
-          'streak_last_tx', state.lastTransactionDate.toIso8601String()),
+        'streak_last_tx',
+        state.lastTransactionDate.toIso8601String(),
+      ),
     ]);
   }
 
@@ -63,15 +68,17 @@ class StreakNotifier extends StateNotifier<Streak> {
     if (state.isActiveToday) return;
 
     final yesterday = now.subtract(const Duration(days: 1));
-    final wasActiveYesterday = state.lastActiveDate.year == yesterday.year &&
+    final wasActiveYesterday =
+        state.lastActiveDate.year == yesterday.year &&
         state.lastActiveDate.month == yesterday.month &&
         state.lastActiveDate.day == yesterday.day;
 
     final newStreak = wasActiveYesterday ? state.currentStreak + 1 : 1;
     state = state.copyWith(
       currentStreak: newStreak,
-      longestStreak:
-          newStreak > state.longestStreak ? newStreak : state.longestStreak,
+      longestStreak: newStreak > state.longestStreak
+          ? newStreak
+          : state.longestStreak,
       lastActiveDate: now,
     );
     await _save();
@@ -88,12 +95,22 @@ class StreakNotifier extends StateNotifier<Streak> {
     await LocalPrefsService.setInt('streak_current', 0);
     await LocalPrefsService.setInt('streak_longest', 0);
     await LocalPrefsService.setString(
-        'streak_last_active', DateTime(2000).toIso8601String());
+      'streak_last_active',
+      DateTime(2000).toIso8601String(),
+    );
     await LocalPrefsService.setString(
-        'streak_last_tx', DateTime(2000).toIso8601String());
+      'streak_last_tx',
+      DateTime(2000).toIso8601String(),
+    );
   }
 }
 
 final streakProvider = StateNotifierProvider<StreakNotifier, Streak>(
   (ref) => StreakNotifier(),
+);
+
+/// The streak as it stands today (0 once a day was missed); see
+/// [currentStreakAt].
+final currentStreakProvider = Provider<int>(
+  (ref) => currentStreakAt(ref.watch(streakProvider), DateTime.now()),
 );

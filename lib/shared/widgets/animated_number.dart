@@ -1,4 +1,6 @@
+import '../../core/constants/app_spacing.dart';
 import 'package:flutter/material.dart';
+import '../../core/theme/app_colors.dart';
 import 'package:intl/intl.dart';
 import '../../core/providers/settings_provider.dart';
 
@@ -64,23 +66,29 @@ class _AnimatedNumberState extends State<AnimatedNumber>
 
     _flashOpacity = TweenSequence<double>([
       TweenSequenceItem(
-          tween: Tween(begin: 0.0, end: 1.0)
-              .chain(CurveTween(curve: Curves.easeOut)),
-          weight: 20),
+        tween: Tween(
+          begin: 0.0,
+          end: 1.0,
+        ).chain(CurveTween(curve: Curves.easeOut)),
+        weight: 20,
+      ),
       TweenSequenceItem(tween: ConstantTween(1.0), weight: 40),
       TweenSequenceItem(
-          tween: Tween(begin: 1.0, end: 0.0)
-              .chain(CurveTween(curve: Curves.easeIn)),
-          weight: 40),
+        tween: Tween(
+          begin: 1.0,
+          end: 0.0,
+        ).chain(CurveTween(curve: Curves.easeIn)),
+        weight: 40,
+      ),
     ]).animate(_flash);
 
-    _flashSlide = Tween<Offset>(
-      begin: const Offset(0, 0.25),
-      end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _flash,
-      curve: const Interval(0.0, 0.35, curve: Curves.easeOut),
-    ));
+    _flashSlide = Tween<Offset>(begin: const Offset(0, 0.25), end: Offset.zero)
+        .animate(
+          CurvedAnimation(
+            parent: _flash,
+            curve: const Interval(0.0, 0.35, curve: Curves.easeOut),
+          ),
+        );
 
     _buildAnimation(0, widget.value);
     _counter.forward();
@@ -110,9 +118,10 @@ class _AnimatedNumberState extends State<AnimatedNumber>
   }
 
   void _buildAnimation(double from, double to) {
-    _animation = Tween<double>(begin: from, end: to).animate(
-      CurvedAnimation(parent: _counter, curve: widget.curve),
-    );
+    _animation = Tween<double>(
+      begin: from,
+      end: to,
+    ).animate(CurvedAnimation(parent: _counter, curve: widget.curve));
   }
 
   @override
@@ -131,36 +140,46 @@ class _AnimatedNumberState extends State<AnimatedNumber>
 
     final formatter = NumberFormat('#,##0.00', 'en_US');
     final isPositive = _lastDelta >= 0;
-    final badgeColor =
-        isPositive ? const Color(0xFF00D68F) : const Color(0xFFFF5F82);
+    final badgeColor = isPositive ? AppColors.positive : AppColors.negative;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        // Main counter
-        AnimatedBuilder(
-          animation: _animation,
-          builder: (_, child) {
-            final parts = formatter.format(_animation.value).split('.');
-            return RichText(
-              text: TextSpan(
-                children: [
-                  TextSpan(
-                    text: '${widget.prefix}${parts[0]}',
-                    style: widget.style,
+        // Main counter. Scales down instead of overflowing for long balances
+        // or large accessibility text sizes.
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: AnimatedBuilder(
+              animation: _animation,
+              builder: (_, child) {
+                final v = _animation.value;
+                final parts = formatter.format(v.abs()).split('.');
+                // Sign before the symbol: "-$1,234.56", not "$-1,234.56".
+                final sign = v < 0 && parts.join() != '000' ? '-' : '';
+                return RichText(
+                  maxLines: 1,
+                  text: TextSpan(
+                    children: [
+                      TextSpan(
+                        text: '$sign${widget.prefix}${parts[0]}',
+                        style: widget.style,
+                      ),
+                      TextSpan(
+                        text: '.${parts[1]}',
+                        style: widget.style.copyWith(
+                          fontSize: (widget.style.fontSize ?? 40) * 0.6,
+                          fontWeight: FontWeight.w400,
+                        ),
+                      ),
+                    ],
                   ),
-                  TextSpan(
-                    text: '.${parts[1]}',
-                    style: widget.style.copyWith(
-                      fontSize: (widget.style.fontSize ?? 40) * 0.6,
-                      fontWeight: FontWeight.w400,
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
+                );
+              },
+            ),
+          ),
         ),
 
         // Change badge — appears to the right of the number, same baseline.
@@ -177,10 +196,12 @@ class _AnimatedNumberState extends State<AnimatedNumber>
                     position: _flashSlide,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 3),
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
                         color: badgeColor.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(AppRadii.xl),
                         border: Border.all(
                           color: badgeColor.withValues(alpha: 0.35),
                           width: 0.5,
@@ -198,7 +219,7 @@ class _AnimatedNumberState extends State<AnimatedNumber>
                           ),
                           const SizedBox(width: 3),
                           Text(
-                            '\$${_lastDelta.abs().toStringAsFixed(2)}',
+                            '${widget.prefix}${formatter.format(_lastDelta.abs())}',
                             style: TextStyle(
                               color: badgeColor,
                               fontSize: 11,

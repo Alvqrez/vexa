@@ -9,43 +9,53 @@ import '../../../../core/utils/id_gen.dart';
 import '../../../home/presentation/providers/home_provider.dart';
 import '../../../../core/providers/isar_provider.dart';
 import '../../../../core/data/isar_service.dart';
+import '../../../../core/money/cash_money.dart';
 
 const _kLegacySubsToWcId = {
-  'food': 'wc1', 'transport': 'wc2', 'shopping': 'wc3',
-  'entertainment': 'wc4', 'health': 'wc5', 'other': 'wc6', 'salary': 'wc7',
+  'food': 'wc1',
+  'transport': 'wc2',
+  'shopping': 'wc3',
+  'entertainment': 'wc4',
+  'health': 'wc5',
+  'other': 'wc6',
+  'salary': 'wc7',
 };
 
 // ── Isar converters ───────────────────────────────────────────────────────────
 
-IsarSubscription _subsToIsar(Subscription s) => IsarSubscription()
-  ..subscriptionId = s.id
-  ..name = s.name
-  ..amount = s.amount
-  ..nextBillingDate = s.nextBillingDate
-  ..categoryStr = s.category
-  ..iconCodePoint = s.icon.codePoint
-  ..colorValue = s.color.toARGB32()
-  ..frequencyStr = s.frequency.name
-  ..isActive = s.isActive
-  ..note = s.note
-  ..accountId = s.accountId;
+IsarSubscription _subsToIsar(Subscription s) {
+  final cents = toCents(s.amount);
+  return IsarSubscription()
+    ..subscriptionId = s.id
+    ..name = s.name
+    ..amount = fromCents(cents)
+    ..amountCents = cents
+    ..nextBillingDate = s.nextBillingDate
+    ..categoryStr = s.category
+    ..iconCodePoint = s.icon.codePoint
+    ..colorValue = s.color.toARGB32()
+    ..frequencyStr = s.frequency.name
+    ..isActive = s.isActive
+    ..note = s.note
+    ..accountId = s.accountId;
+}
 
 Subscription _isarToSubs(IsarSubscription is_) => Subscription(
-      id: is_.subscriptionId,
-      name: is_.name,
-      amount: is_.amount,
-      nextBillingDate: is_.nextBillingDate,
-      category: _kLegacySubsToWcId[is_.categoryStr] ?? is_.categoryStr,
-      icon: IconData(is_.iconCodePoint, fontFamily: 'MaterialIcons'),
-      color: Color(is_.colorValue),
-      frequency: SubscriptionFrequency.values.firstWhere(
-        (f) => f.name == is_.frequencyStr,
-        orElse: () => SubscriptionFrequency.monthly,
-      ),
-      isActive: is_.isActive,
-      note: is_.note,
-      accountId: is_.accountId,
-    );
+  id: is_.subscriptionId,
+  name: is_.name,
+  amount: fromCents(is_.amountCents ?? toCentsLenient(is_.amount)),
+  nextBillingDate: is_.nextBillingDate,
+  category: _kLegacySubsToWcId[is_.categoryStr] ?? is_.categoryStr,
+  icon: IconData(is_.iconCodePoint, fontFamily: 'MaterialIcons'),
+  color: Color(is_.colorValue),
+  frequency: SubscriptionFrequency.values.firstWhere(
+    (f) => f.name == is_.frequencyStr,
+    orElse: () => SubscriptionFrequency.monthly,
+  ),
+  isActive: is_.isActive,
+  note: is_.note,
+  accountId: is_.accountId,
+);
 
 class SubscriptionsNotifier extends StateNotifier<List<Subscription>> {
   SubscriptionsNotifier(this._ref, this._isar) : super(const []) {
@@ -67,21 +77,23 @@ class SubscriptionsNotifier extends StateNotifier<List<Subscription>> {
   }
 
   Future<void> _persistAll() => _isar.writeTxn(() async {
-        await _isar.isarSubscriptions.clear();
-        await _isar.isarSubscriptions
-            .putAll(state.map(_subsToIsar).toList());
-      });
+    await _isar.isarSubscriptions.clear();
+    await _isar.isarSubscriptions.putAll(state.map(_subsToIsar).toList());
+  });
 
-  Future<void> add(Subscription s) async {
+  Future<void> add(Subscription input) async {
+    final s = input.copyWith(amount: roundCash(input.amount));
     _isLoaded = true;
     state = [...state, s];
     await _isar.writeTxn(() => _isar.isarSubscriptions.put(_subsToIsar(s)));
   }
 
-  Future<void> update(Subscription updated) async {
+  Future<void> update(Subscription input) async {
+    final updated = input.copyWith(amount: roundCash(input.amount));
     _isLoaded = true;
     state = [
-      for (final s in state) if (s.id == updated.id) updated else s,
+      for (final s in state)
+        if (s.id == updated.id) updated else s,
     ];
     await _persistAll();
   }
@@ -90,7 +102,8 @@ class SubscriptionsNotifier extends StateNotifier<List<Subscription>> {
     _isLoaded = true;
     state = state.where((s) => s.id != id).toList();
     await _isar.writeTxn(
-        () => _isar.isarSubscriptions.deleteBySubscriptionId(id));
+      () => _isar.isarSubscriptions.deleteBySubscriptionId(id),
+    );
   }
 
   Future<void> toggleActive(String id) async {
@@ -106,14 +119,23 @@ class SubscriptionsNotifier extends StateNotifier<List<Subscription>> {
     try {
       final accounts = _ref.read(accountsProvider);
       if (accounts.isEmpty) {
-        debugPrint('SubscriptionsNotifier.chargeSubscription: no accounts, skipping ${s.name}');
+        debugPrint(
+          'SubscriptionsNotifier.chargeSubscription: no accounts, skipping ${s.name}',
+        );
         return;
       }
       final account = s.accountId != null
-          ? accounts.firstWhere((a) => a.id == s.accountId,
-              orElse: () => accounts.firstWhere((a) => !a.isSavings,
-                  orElse: () => accounts.first))
-          : accounts.firstWhere((a) => !a.isSavings, orElse: () => accounts.first);
+          ? accounts.firstWhere(
+              (a) => a.id == s.accountId,
+              orElse: () => accounts.firstWhere(
+                (a) => !a.isSavings,
+                orElse: () => accounts.first,
+              ),
+            )
+          : accounts.firstWhere(
+              (a) => !a.isSavings,
+              orElse: () => accounts.first,
+            );
 
       // Recupera TODOS los periodos vencidos: por cada fecha de cobro que ya
       // pasó (o es hoy) se crea un cargo fechado en su día real y se avanza la
@@ -126,18 +148,21 @@ class SubscriptionsNotifier extends StateNotifier<List<Subscription>> {
       var guard = 0;
       while (guard < 600) {
         final billing = current.nextBillingDate;
-        final billingDate =
-            DateTime(billing.year, billing.month, billing.day);
+        final billingDate = DateTime(billing.year, billing.month, billing.day);
         if (billingDate.isAfter(todayDate)) break; // ya al día
-        await _ref.read(transactionsProvider.notifier).add(Transaction(
-              id: generateId(),
-              merchant: s.name,
-              amount: s.amount,
-              type: TransactionType.expense,
-              category: s.category,
-              date: billing, // fecha real de cobro, no "hoy"
-              accountId: account.id,
-            ));
+        await _ref
+            .read(transactionsProvider.notifier)
+            .add(
+              Transaction(
+                id: generateId(),
+                merchant: s.name,
+                amount: s.amount,
+                type: TransactionType.expense,
+                category: s.category,
+                date: billing, // fecha real de cobro, no "hoy"
+                accountId: account.id,
+              ),
+            );
         final next = current.nextAfterCurrent;
         if (!next.isAfter(billing)) break; // seguridad: la fecha no avanza
         current = current.copyWith(nextBillingDate: next);
@@ -213,14 +238,11 @@ class SubscriptionsNotifier extends StateNotifier<List<Subscription>> {
 
 final subscriptionsProvider =
     StateNotifierProvider<SubscriptionsNotifier, List<Subscription>>(
-  (ref) => SubscriptionsNotifier(ref, ref.watch(isarProvider)),
-);
+      (ref) => SubscriptionsNotifier(ref, ref.watch(isarProvider)),
+    );
 
 final activeSubscriptionsProvider = Provider<List<Subscription>>((ref) {
-  return ref
-      .watch(subscriptionsProvider)
-      .where((s) => s.isActive)
-      .toList()
+  return ref.watch(subscriptionsProvider).where((s) => s.isActive).toList()
     ..sort((a, b) => a.nextBillingDate.compareTo(b.nextBillingDate));
 });
 
@@ -233,10 +255,9 @@ final upcomingSubscriptionsProvider = Provider<List<Subscription>>((ref) {
 });
 
 final monthlySubscriptionsTotalProvider = Provider<double>((ref) {
-  return ref.watch(activeSubscriptionsProvider).fold(
-        0.0,
-        (sum, s) => sum + s.monthlyEquivalent,
-      );
+  return sumCash(
+    ref.watch(activeSubscriptionsProvider).map((s) => s.monthlyEquivalent),
+  );
 });
 
 final subscriptionsDueSoonProvider = Provider<List<Subscription>>((ref) {

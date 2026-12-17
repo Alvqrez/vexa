@@ -409,7 +409,8 @@ class _CategoryPickerSheetState extends ConsumerState<CategoryPickerSheet>
     final subs = _overlaySubs; // capped at _maxDisplaySubs
     final anchor = _overlayAnchor;
     final sheetBox = _sheetKey.currentContext?.findRenderObject() as RenderBox?;
-    final sheetWidth = sheetBox?.size.width ?? MediaQuery.of(context).size.width;
+    final sheetWidth =
+        sheetBox?.size.width ?? MediaQuery.of(context).size.width;
     final sheetHeight = sheetBox?.size.height ?? 500.0;
 
     final double panelW = sheetWidth - AppSpacing.screenPadding * 2;
@@ -430,11 +431,13 @@ class _CategoryPickerSheetState extends ConsumerState<CategoryPickerSheet>
     // Preferencia: abrirse HACIA ABAJO desde el tile.
     // Solo sube si no cabe abajo. Clampeado para quedar en la mitad inferior.
     final double tileBottom = anchor?.bottom ?? sheetHeight * 0.5;
-    final double spaceBelow = sheetHeight - tileBottom - contentH - arrowH - 6.0;
+    final double spaceBelow =
+        sheetHeight - tileBottom - contentH - arrowH - 6.0;
     final bool isAbove = spaceBelow < 0;
 
-    final double tileCenterX =
-        anchor != null ? anchor.left + anchor.width / 2 : sheetWidth / 2;
+    final double tileCenterX = anchor != null
+        ? anchor.left + anchor.width / 2
+        : sheetWidth / 2;
 
     var panelLeft = tileCenterX - panelW / 2;
     panelLeft = panelLeft.clamp(
@@ -444,7 +447,10 @@ class _CategoryPickerSheetState extends ConsumerState<CategoryPickerSheet>
 
     double panelTop;
     if (anchor == null) {
-      panelTop = ((sheetHeight - contentH) / 2).clamp(8.0, sheetHeight - contentH - 8);
+      panelTop = ((sheetHeight - contentH) / 2).clamp(
+        8.0,
+        sheetHeight - contentH - 8,
+      );
     } else if (isAbove) {
       // Va arriba; no subir más del 35% del sheet (clamp seguro: min nunca > max)
       final double rawTop = anchor.top - contentH - arrowH - 4;
@@ -564,8 +570,10 @@ class _CategoryPickerSheetState extends ConsumerState<CategoryPickerSheet>
                 ),
                 Text(
                   'desliza y suelta',
-                  style: AppTypography.labelS
-                      .copyWith(color: c.textTertiary, fontSize: 9),
+                  style: AppTypography.labelS.copyWith(
+                    color: c.textTertiary,
+                    fontSize: 9,
+                  ),
                 ),
               ],
             ),
@@ -711,7 +719,7 @@ class _OverlaySubTile extends StatelessWidget {
     required this.color,
     required this.hovered,
     required this.onTap,
-    this.subtle = false,   // "Solo [cat]": borde siempre visible, color muted
+    this.subtle = false, // "Solo [cat]": borde siempre visible, color muted
     this.outlined = false, // "+" Nueva: fondo tintado + borde coloreado siempre
   });
 
@@ -734,8 +742,8 @@ class _OverlaySubTile extends StatelessWidget {
     final Color borderRest = hovered
         ? color.withValues(alpha: 0.55)
         : (outlined
-            ? color.withValues(alpha: 0.30)
-            : (subtle ? c.glassBorder : Colors.transparent));
+              ? color.withValues(alpha: 0.30)
+              : (subtle ? c.glassBorder : Colors.transparent));
     // Color de fondo en hover
     final Color bgHover = color.withValues(alpha: 0.18);
 
@@ -747,7 +755,7 @@ class _OverlaySubTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 6),
         decoration: BoxDecoration(
           color: hovered ? bgHover : bgRest,
-          borderRadius: BorderRadius.circular(9),
+          borderRadius: BorderRadius.circular(AppRadii.sm),
           border: Border.all(color: borderRest, width: 0.8),
         ),
         child: Column(
@@ -760,13 +768,19 @@ class _OverlaySubTile extends StatelessWidget {
               decoration: BoxDecoration(
                 color: subtle
                     ? c.glass
-                    : color.withValues(alpha: hovered ? 0.25 : (outlined ? 0.15 : 0.14)),
-                borderRadius: BorderRadius.circular(8),
+                    : color.withValues(
+                        alpha: hovered ? 0.25 : (outlined ? 0.15 : 0.14),
+                      ),
+                borderRadius: BorderRadius.circular(AppRadii.xs),
                 border: subtle
                     ? Border.all(color: c.glassBorder, width: 0.5)
                     : null,
               ),
-              child: Icon(icon, size: 12, color: subtle ? c.textTertiary : color),
+              child: Icon(
+                icon,
+                size: 12,
+                color: subtle ? c.textTertiary : color,
+              ),
             ),
             const SizedBox(height: 4),
             Text(
@@ -921,7 +935,7 @@ class _CategoryTileState extends State<_CategoryTile> {
                     color: cat.color.withValues(
                       alpha: widget.selected ? 0.20 : 0.12,
                     ),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(AppRadii.sm),
                   ),
                   child: Icon(cat.icon, size: 20, color: cat.color),
                 ),

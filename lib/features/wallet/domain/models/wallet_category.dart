@@ -5,9 +5,9 @@ enum WalletCategoryType { income, expense }
 
 extension WalletCategoryTypeX on WalletCategoryType {
   String get label => switch (this) {
-        WalletCategoryType.income => 'Ingreso',
-        WalletCategoryType.expense => 'Gasto',
-      };
+    WalletCategoryType.income => 'Ingreso',
+    WalletCategoryType.expense => 'Gasto',
+  };
 }
 
 class WalletCategory {
@@ -32,13 +32,13 @@ class WalletCategory {
   Color get surface => color.withValues(alpha: 0.18);
 
   static WalletCategory unknown(String id) => WalletCategory(
-        id: id,
-        name: id,
-        color: AppColors.catOther,
-        icon: Icons.category_rounded,
-        type: WalletCategoryType.expense,
-        sortOrder: 99,
-      );
+    id: id,
+    name: id,
+    color: AppColors.catOther,
+    icon: Icons.category_rounded,
+    type: WalletCategoryType.expense,
+    sortOrder: 99,
+  );
 
   WalletCategory copyWith({
     String? name,
@@ -61,5 +61,8 @@ class WalletCategory {
 
 /// Resolves a WalletCategory by ID. Falls back to [WalletCategory.unknown] if not found.
 WalletCategory resolveCategory(String id, List<WalletCategory> cats) {
-  return cats.firstWhere((c) => c.id == id, orElse: () => WalletCategory.unknown(id));
+  return cats.firstWhere(
+    (c) => c.id == id,
+    orElse: () => WalletCategory.unknown(id),
+  );
 }

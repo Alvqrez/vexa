@@ -1,3 +1,5 @@
+import 'package:vexa_finance/shared/design_system/vx_glass.dart';
+import 'package:vexa_finance/shared/design_system/vx_dialogs.dart';
 import 'package:flutter/material.dart';
 import 'package:vexa_finance/core/utils/haptics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -46,10 +48,12 @@ class ChallengeDetailPage extends ConsumerWidget {
               height: 320,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: RadialGradient(colors: [
-                  ch.color.withValues(alpha: 0.14),
-                  Colors.transparent,
-                ]),
+                gradient: RadialGradient(
+                  colors: [
+                    ch.color.withValues(alpha: 0.14),
+                    Colors.transparent,
+                  ],
+                ),
               ),
             ),
           ),
@@ -59,7 +63,8 @@ class ChallengeDetailPage extends ConsumerWidget {
               slivers: [
                 SliverPadding(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.screenPadding),
+                    horizontal: AppSpacing.screenPadding,
+                  ),
                   sliver: SliverList(
                     delegate: SliverChildListDelegate([
                       const SizedBox(height: AppSpacing.lg),
@@ -77,12 +82,19 @@ class ChallengeDetailPage extends ConsumerWidget {
                               height: 36,
                               decoration: BoxDecoration(
                                 color: c.glass,
-                                borderRadius: BorderRadius.circular(11),
+                                borderRadius: BorderRadius.circular(
+                                  AppRadii.sm,
+                                ),
                                 border: Border.all(
-                                    color: c.glassBorder, width: 0.5),
+                                  color: c.glassBorder,
+                                  width: 0.5,
+                                ),
                               ),
-                              child: Icon(Icons.arrow_back_rounded,
-                                  size: 18, color: c.textSecondary),
+                              child: Icon(
+                                Icons.arrow_back_rounded,
+                                size: 18,
+                                color: c.textSecondary,
+                              ),
                             ),
                           ),
                           const Spacer(),
@@ -92,18 +104,24 @@ class ChallengeDetailPage extends ConsumerWidget {
                               width: 36,
                               height: 36,
                               decoration: BoxDecoration(
-                                color: AppColors.negative
-                                    .withValues(alpha: 0.10),
-                                borderRadius: BorderRadius.circular(11),
+                                color: AppColors.negative.withValues(
+                                  alpha: 0.10,
+                                ),
+                                borderRadius: BorderRadius.circular(
+                                  AppRadii.sm,
+                                ),
                                 border: Border.all(
-                                    color: AppColors.negative
-                                        .withValues(alpha: 0.25),
-                                    width: 0.5),
+                                  color: AppColors.negative.withValues(
+                                    alpha: 0.25,
+                                  ),
+                                  width: 0.5,
+                                ),
                               ),
                               child: const Icon(
-                                  Icons.delete_outline_rounded,
-                                  size: 18,
-                                  color: AppColors.negative),
+                                Icons.delete_outline_rounded,
+                                size: 18,
+                                color: AppColors.negative,
+                              ),
                             ),
                           ),
                         ],
@@ -119,40 +137,52 @@ class ChallengeDetailPage extends ConsumerWidget {
                               height: 72,
                               decoration: BoxDecoration(
                                 color: ch.color.withValues(alpha: 0.14),
-                                borderRadius: BorderRadius.circular(22),
+                                borderRadius: BorderRadius.circular(
+                                  AppRadii.xl,
+                                ),
                                 border: Border.all(
-                                    color:
-                                        ch.color.withValues(alpha: 0.30)),
+                                  color: ch.color.withValues(alpha: 0.30),
+                                ),
                               ),
-                              child:
-                                  Icon(ch.icon, size: 34, color: ch.color),
+                              child: Icon(ch.icon, size: 34, color: ch.color),
                             ),
                             const SizedBox(height: AppSpacing.md),
-                            Text(ch.name,
-                                style: AppTypography.headingM
-                                    .copyWith(color: c.textPrimary),
-                                textAlign: TextAlign.center),
+                            Text(
+                              ch.name,
+                              style: AppTypography.headingM.copyWith(
+                                color: c.textPrimary,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
                             if (ch.description.isNotEmpty) ...[
                               const SizedBox(height: 4),
-                              Text(ch.description,
-                                  style: AppTypography.bodyS.copyWith(
-                                      color: c.textSecondary, height: 1.4),
-                                  textAlign: TextAlign.center),
+                              Text(
+                                ch.description,
+                                style: AppTypography.bodyS.copyWith(
+                                  color: c.textSecondary,
+                                  height: 1.4,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
                             ],
                             const SizedBox(height: AppSpacing.sm),
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 4),
+                                horizontal: 12,
+                                vertical: 4,
+                              ),
                               decoration: BoxDecoration(
                                 color: ch.color.withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(
-                                    AppSpacing.pillRadius),
+                                  AppSpacing.pillRadius,
+                                ),
                               ),
                               child: Text(
                                 '${ch.frequency.label} · ${ch.durationDays} días',
                                 style: AppTypography.labelM.copyWith(
-                                    color: ch.color,
-                                    fontWeight: FontWeight.w600),
+                                  color: ch.color,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                           ],
@@ -184,8 +214,7 @@ class ChallengeDetailPage extends ConsumerWidget {
                           Expanded(
                             child: _StatCard(
                               label: 'Cumplimiento',
-                              value:
-                                  '${(ch.completionRate * 100).round()}%',
+                              value: '${(ch.completionRate * 100).round()}%',
                               icon: Icons.check_circle_outline_rounded,
                               color: AppColors.positive,
                             ),
@@ -195,15 +224,10 @@ class ChallengeDetailPage extends ConsumerWidget {
                       const SizedBox(height: AppSpacing.xl),
 
                       // ── Heatmap mensual ──────────────────────────
-                      Container(
+                      VxGlass(
+                        radius: AppSpacing.cardRadius,
+                        shadow: false,
                         padding: const EdgeInsets.all(AppSpacing.lg),
-                        decoration: BoxDecoration(
-                          color: c.card,
-                          borderRadius:
-                              BorderRadius.circular(AppSpacing.cardRadius),
-                          border:
-                              Border.all(color: c.glassBorder, width: 0.5),
-                        ),
                         child: MonthHeatmap(
                           accentColor: ch.color,
                           firstMonth: ch.startDate,
@@ -224,30 +248,33 @@ class ChallengeDetailPage extends ConsumerWidget {
                           child: AnimatedContainer(
                             duration: const Duration(milliseconds: 200),
                             padding: const EdgeInsets.symmetric(
-                                vertical: AppSpacing.lg),
+                              vertical: AppSpacing.lg,
+                            ),
                             decoration: BoxDecoration(
                               gradient: doneToday
                                   ? null
-                                  : LinearGradient(colors: [
-                                      ch.color,
-                                      ch.color.withValues(alpha: 0.75)
-                                    ]),
+                                  : LinearGradient(
+                                      colors: [
+                                        ch.color,
+                                        ch.color.withValues(alpha: 0.75),
+                                      ],
+                                    ),
                               color: doneToday
                                   ? ch.color.withValues(alpha: 0.12)
                                   : null,
                               borderRadius: BorderRadius.circular(
-                                  AppSpacing.cardRadius),
+                                AppSpacing.cardRadius,
+                              ),
                               border: doneToday
                                   ? Border.all(
-                                      color: ch.color
-                                          .withValues(alpha: 0.35))
+                                      color: ch.color.withValues(alpha: 0.35),
+                                    )
                                   : null,
                               boxShadow: doneToday
                                   ? null
                                   : [
                                       BoxShadow(
-                                        color: ch.color
-                                            .withValues(alpha: 0.28),
+                                        color: ch.color.withValues(alpha: 0.28),
                                         blurRadius: 20,
                                         offset: const Offset(0, 6),
                                       ),
@@ -288,23 +315,28 @@ class ChallengeDetailPage extends ConsumerWidget {
                           decoration: BoxDecoration(
                             color: AppColors.emeraldSurface,
                             borderRadius: BorderRadius.circular(
-                                AppSpacing.cardRadius),
+                              AppSpacing.cardRadius,
+                            ),
                             border: Border.all(
-                                color: AppColors.emerald
-                                    .withValues(alpha: 0.25),
-                                width: 0.5),
+                              color: AppColors.emerald.withValues(alpha: 0.25),
+                              width: 0.5,
+                            ),
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.emoji_events_rounded,
-                                  size: 20, color: AppColors.emerald),
+                              Icon(
+                                Icons.emoji_events_rounded,
+                                size: 20,
+                                color: AppColors.emerald,
+                              ),
                               const SizedBox(width: AppSpacing.md),
                               Expanded(
                                 child: Text(
                                   'Reto terminado con ${(ch.completionRate * 100).round()}% de cumplimiento y una mejor racha de ${ch.longestStreak}.',
                                   style: AppTypography.labelM.copyWith(
-                                      color: AppColors.emerald,
-                                      height: 1.4),
+                                    color: AppColors.emerald,
+                                    height: 1.4,
+                                  ),
                                 ),
                               ),
                             ],
@@ -343,44 +375,23 @@ class ChallengeDetailPage extends ConsumerWidget {
     return const HeatmapDay(status: HeatmapDayStatus.pending);
   }
 
-  void _confirmDelete(BuildContext context, WidgetRef ref, Challenge ch) {
-    Haptics.selectionClick();
-    final c = context.colors;
-    showDialog<void>(
-      context: context,
-      builder: (dialogCtx) => AlertDialog(
-        backgroundColor: c.cardElevated,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-        ),
-        title: Text('¿Eliminar reto?',
-            style: AppTypography.headingS.copyWith(color: c.textPrimary)),
-        content: Text(
-          'Se perderá todo el progreso de "${ch.name}". Esta acción no se puede deshacer.',
-          style: AppTypography.bodyM
-              .copyWith(color: c.textSecondary, height: 1.4),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(),
-            child: Text('Cancelar',
-                style:
-                    AppTypography.labelL.copyWith(color: c.textSecondary)),
-          ),
-          TextButton(
-            onPressed: () {
-              Haptics.mediumImpact();
-              Navigator.of(dialogCtx).pop();
-              ref.read(challengesProvider.notifier).remove(ch.id);
-            },
-            child: Text('Eliminar',
-                style: AppTypography.labelL.copyWith(
-                    color: AppColors.negative,
-                    fontWeight: FontWeight.w700)),
-          ),
-        ],
-      ),
+  Future<void> _confirmDelete(
+    BuildContext context,
+    WidgetRef ref,
+    Challenge ch,
+  ) async {
+    final ok = await showVxNotice(
+      context,
+      kind: VxNoticeKind.warning,
+      destructive: true,
+      title: '¿Eliminar reto?',
+      message:
+          'Se perderá todo el progreso de "${ch.name}". Esta acción no se '
+          'puede deshacer.',
+      confirmLabel: 'Eliminar',
     );
+    if (!ok) return;
+    await ref.read(challengesProvider.notifier).remove(ch.id);
   }
 }
 
@@ -399,25 +410,29 @@ class _StatCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Container(
+    return VxGlass(
+      radius: AppSpacing.cardRadius,
+      shadow: false,
       padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-        border: Border.all(color: c.glassBorder, width: 0.5),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, size: 14, color: color),
           const SizedBox(height: 6),
-          Text(value,
-              style: AppTypography.headingS.copyWith(
-                  color: color, fontSize: 16, fontWeight: FontWeight.w700)),
+          Text(
+            value,
+            style: AppTypography.headingS.copyWith(
+              color: color,
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
           const SizedBox(height: 2),
-          Text(label,
-              style: AppTypography.labelS.copyWith(color: c.textTertiary)),
+          Text(
+            label,
+            style: AppTypography.labelS.copyWith(color: c.textTertiary),
+          ),
         ],
       ),
     );

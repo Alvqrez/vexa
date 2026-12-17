@@ -27,48 +27,53 @@ const IsarSubscriptionSchema = CollectionSchema(
       name: r'amount',
       type: IsarType.double,
     ),
-    r'categoryStr': PropertySchema(
+    r'amountCents': PropertySchema(
       id: 2,
+      name: r'amountCents',
+      type: IsarType.long,
+    ),
+    r'categoryStr': PropertySchema(
+      id: 3,
       name: r'categoryStr',
       type: IsarType.string,
     ),
     r'colorValue': PropertySchema(
-      id: 3,
+      id: 4,
       name: r'colorValue',
       type: IsarType.long,
     ),
     r'frequencyStr': PropertySchema(
-      id: 4,
+      id: 5,
       name: r'frequencyStr',
       type: IsarType.string,
     ),
     r'iconCodePoint': PropertySchema(
-      id: 5,
+      id: 6,
       name: r'iconCodePoint',
       type: IsarType.long,
     ),
     r'isActive': PropertySchema(
-      id: 6,
+      id: 7,
       name: r'isActive',
       type: IsarType.bool,
     ),
     r'name': PropertySchema(
-      id: 7,
+      id: 8,
       name: r'name',
       type: IsarType.string,
     ),
     r'nextBillingDate': PropertySchema(
-      id: 8,
+      id: 9,
       name: r'nextBillingDate',
       type: IsarType.dateTime,
     ),
     r'note': PropertySchema(
-      id: 9,
+      id: 10,
       name: r'note',
       type: IsarType.string,
     ),
     r'subscriptionId': PropertySchema(
-      id: 10,
+      id: 11,
       name: r'subscriptionId',
       type: IsarType.string,
     )
@@ -134,15 +139,16 @@ void _isarSubscriptionSerialize(
 ) {
   writer.writeString(offsets[0], object.accountId);
   writer.writeDouble(offsets[1], object.amount);
-  writer.writeString(offsets[2], object.categoryStr);
-  writer.writeLong(offsets[3], object.colorValue);
-  writer.writeString(offsets[4], object.frequencyStr);
-  writer.writeLong(offsets[5], object.iconCodePoint);
-  writer.writeBool(offsets[6], object.isActive);
-  writer.writeString(offsets[7], object.name);
-  writer.writeDateTime(offsets[8], object.nextBillingDate);
-  writer.writeString(offsets[9], object.note);
-  writer.writeString(offsets[10], object.subscriptionId);
+  writer.writeLong(offsets[2], object.amountCents);
+  writer.writeString(offsets[3], object.categoryStr);
+  writer.writeLong(offsets[4], object.colorValue);
+  writer.writeString(offsets[5], object.frequencyStr);
+  writer.writeLong(offsets[6], object.iconCodePoint);
+  writer.writeBool(offsets[7], object.isActive);
+  writer.writeString(offsets[8], object.name);
+  writer.writeDateTime(offsets[9], object.nextBillingDate);
+  writer.writeString(offsets[10], object.note);
+  writer.writeString(offsets[11], object.subscriptionId);
 }
 
 IsarSubscription _isarSubscriptionDeserialize(
@@ -154,16 +160,17 @@ IsarSubscription _isarSubscriptionDeserialize(
   final object = IsarSubscription();
   object.accountId = reader.readStringOrNull(offsets[0]);
   object.amount = reader.readDouble(offsets[1]);
-  object.categoryStr = reader.readString(offsets[2]);
-  object.colorValue = reader.readLong(offsets[3]);
-  object.frequencyStr = reader.readString(offsets[4]);
-  object.iconCodePoint = reader.readLong(offsets[5]);
+  object.amountCents = reader.readLongOrNull(offsets[2]);
+  object.categoryStr = reader.readString(offsets[3]);
+  object.colorValue = reader.readLong(offsets[4]);
+  object.frequencyStr = reader.readString(offsets[5]);
+  object.iconCodePoint = reader.readLong(offsets[6]);
   object.id = id;
-  object.isActive = reader.readBool(offsets[6]);
-  object.name = reader.readString(offsets[7]);
-  object.nextBillingDate = reader.readDateTime(offsets[8]);
-  object.note = reader.readStringOrNull(offsets[9]);
-  object.subscriptionId = reader.readString(offsets[10]);
+  object.isActive = reader.readBool(offsets[7]);
+  object.name = reader.readString(offsets[8]);
+  object.nextBillingDate = reader.readDateTime(offsets[9]);
+  object.note = reader.readStringOrNull(offsets[10]);
+  object.subscriptionId = reader.readString(offsets[11]);
   return object;
 }
 
@@ -179,22 +186,24 @@ P _isarSubscriptionDeserializeProp<P>(
     case 1:
       return (reader.readDouble(offset)) as P;
     case 2:
-      return (reader.readString(offset)) as P;
+      return (reader.readLongOrNull(offset)) as P;
     case 3:
-      return (reader.readLong(offset)) as P;
+      return (reader.readString(offset)) as P;
     case 4:
-      return (reader.readString(offset)) as P;
-    case 5:
       return (reader.readLong(offset)) as P;
-    case 6:
-      return (reader.readBool(offset)) as P;
-    case 7:
+    case 5:
       return (reader.readString(offset)) as P;
+    case 6:
+      return (reader.readLong(offset)) as P;
+    case 7:
+      return (reader.readBool(offset)) as P;
     case 8:
-      return (reader.readDateTime(offset)) as P;
+      return (reader.readString(offset)) as P;
     case 9:
-      return (reader.readStringOrNull(offset)) as P;
+      return (reader.readDateTime(offset)) as P;
     case 10:
+      return (reader.readStringOrNull(offset)) as P;
+    case 11:
       return (reader.readString(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -613,6 +622,80 @@ extension IsarSubscriptionQueryFilter
         upper: upper,
         includeUpper: includeUpper,
         epsilon: epsilon,
+      ));
+    });
+  }
+
+  QueryBuilder<IsarSubscription, IsarSubscription, QAfterFilterCondition>
+      amountCentsIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNull(
+        property: r'amountCents',
+      ));
+    });
+  }
+
+  QueryBuilder<IsarSubscription, IsarSubscription, QAfterFilterCondition>
+      amountCentsIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNotNull(
+        property: r'amountCents',
+      ));
+    });
+  }
+
+  QueryBuilder<IsarSubscription, IsarSubscription, QAfterFilterCondition>
+      amountCentsEqualTo(int? value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'amountCents',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<IsarSubscription, IsarSubscription, QAfterFilterCondition>
+      amountCentsGreaterThan(
+    int? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'amountCents',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<IsarSubscription, IsarSubscription, QAfterFilterCondition>
+      amountCentsLessThan(
+    int? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'amountCents',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<IsarSubscription, IsarSubscription, QAfterFilterCondition>
+      amountCentsBetween(
+    int? lower,
+    int? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'amountCents',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
       ));
     });
   }
@@ -1587,6 +1670,20 @@ extension IsarSubscriptionQuerySortBy
   }
 
   QueryBuilder<IsarSubscription, IsarSubscription, QAfterSortBy>
+      sortByAmountCents() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'amountCents', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarSubscription, IsarSubscription, QAfterSortBy>
+      sortByAmountCentsDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'amountCents', Sort.desc);
+    });
+  }
+
+  QueryBuilder<IsarSubscription, IsarSubscription, QAfterSortBy>
       sortByCategoryStr() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'categoryStr', Sort.asc);
@@ -1738,6 +1835,20 @@ extension IsarSubscriptionQuerySortThenBy
       thenByAmountDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'amount', Sort.desc);
+    });
+  }
+
+  QueryBuilder<IsarSubscription, IsarSubscription, QAfterSortBy>
+      thenByAmountCents() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'amountCents', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarSubscription, IsarSubscription, QAfterSortBy>
+      thenByAmountCentsDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'amountCents', Sort.desc);
     });
   }
 
@@ -1896,6 +2007,13 @@ extension IsarSubscriptionQueryWhereDistinct
   }
 
   QueryBuilder<IsarSubscription, IsarSubscription, QDistinct>
+      distinctByAmountCents() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'amountCents');
+    });
+  }
+
+  QueryBuilder<IsarSubscription, IsarSubscription, QDistinct>
       distinctByCategoryStr({bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'categoryStr', caseSensitive: caseSensitive);
@@ -1978,6 +2096,12 @@ extension IsarSubscriptionQueryProperty
   QueryBuilder<IsarSubscription, double, QQueryOperations> amountProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'amount');
+    });
+  }
+
+  QueryBuilder<IsarSubscription, int?, QQueryOperations> amountCentsProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'amountCents');
     });
   }
 

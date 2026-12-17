@@ -1,3 +1,4 @@
+import 'package:vexa_finance/shared/design_system/vx_components.dart';
 import 'package:flutter/material.dart';
 import 'package:vexa_finance/core/utils/haptics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,14 +7,28 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/vexa_colors_ext.dart';
 import '../../../../core/constants/app_spacing.dart';
-import '../../../../core/constants/app_curves.dart';
-import '../../../home/domain/models/transaction.dart';
-import '../../../home/presentation/providers/home_provider.dart';
-import '../../../subscriptions/presentation/providers/subscriptions_provider.dart';
 import '../../../../core/providers/settings_provider.dart';
+import '../../../gamification/domain/streak_calendar.dart';
+import '../../../home/domain/day_groups.dart';
+import '../../../home/domain/models/recurring_transaction.dart';
+import '../../../home/domain/models/transaction.dart';
+import '../../../home/presentation/pages/recurring_transactions_page.dart';
+import '../../../home/presentation/providers/home_provider.dart';
+import '../../../home/presentation/widgets/transaction_item.dart';
+import '../../../home/presentation/widgets/transactions_section.dart'
+    show DayCard;
+import '../../../loans/domain/models/loan.dart';
+import '../../../loans/presentation/pages/loans_page.dart';
+import '../../../loans/presentation/providers/loans_provider.dart';
+import '../../../subscriptions/domain/models/subscription.dart';
+import '../../../subscriptions/presentation/pages/subscriptions_page.dart';
+import '../../../subscriptions/presentation/providers/subscriptions_provider.dart';
 import '../../../wallet/domain/models/wallet_category.dart';
 import '../../../wallet/presentation/providers/wallet_provider.dart';
+import '../../domain/scheduled_events.dart';
 
+/// Calendario financiero: a glass month grid (dots for income, expenses and
+/// scheduled charges) with the selected day's agenda below.
 class FinancialCalendarPage extends ConsumerStatefulWidget {
   const FinancialCalendarPage({super.key});
 
@@ -22,150 +37,110 @@ class FinancialCalendarPage extends ConsumerStatefulWidget {
       _FinancialCalendarPageState();
 }
 
-class _FinancialCalendarPageState extends ConsumerState<FinancialCalendarPage>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _stagger;
-  DateTime _currentMonth = DateTime.now();
-  DateTime? _selectedDay;
+class _FinancialCalendarPageState extends ConsumerState<FinancialCalendarPage> {
+  late DateTime _month;
+  late DateTime _selected;
 
   @override
   void initState() {
     super.initState();
-    _stagger = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 900),
-    )..revealForward();
-    _selectedDay = DateTime(
-      DateTime.now().year,
-      DateTime.now().month,
-      DateTime.now().day,
-    );
+    final now = DateTime.now();
+    _month = DateTime(now.year, now.month);
+    _selected = DateTime(now.year, now.month, now.day);
   }
 
-  @override
-  void dispose() {
-    _stagger.dispose();
-    super.dispose();
-  }
-
-  void _prevMonth() {
+  void _shiftMonth(int delta) {
     Haptics.selectionClick();
     setState(() {
-      _currentMonth = DateTime(_currentMonth.year, _currentMonth.month - 1, 1);
-      _stagger.reset();
-      _stagger.revealForward();
+      _month = DateTime(_month.year, _month.month + delta);
+      final now = DateTime.now();
+      // Keep the agenda on today when coming back to the current month,
+      // otherwise on the 1st of the shown month.
+      _selected = (_month.year == now.year && _month.month == now.month)
+          ? DateTime(now.year, now.month, now.day)
+          : DateTime(_month.year, _month.month, 1);
     });
   }
 
-  void _nextMonth() {
+  void _goToday() {
     Haptics.selectionClick();
+    final now = DateTime.now();
     setState(() {
-      _currentMonth = DateTime(_currentMonth.year, _currentMonth.month + 1, 1);
-      _stagger.reset();
-      _stagger.revealForward();
+      _month = DateTime(now.year, now.month);
+      _selected = DateTime(now.year, now.month, now.day);
     });
   }
 
   @override
   Widget build(BuildContext context) {
     final transactions = ref.watch(transactionsProvider);
-    final subscriptions = ref.watch(activeSubscriptionsProvider);
+    final scheduled = scheduledEventsInMonth(
+      year: _month.year,
+      month: _month.month,
+      subscriptions: ref.watch(activeSubscriptionsProvider),
+      recurring: ref.watch(recurringListProvider),
+      loans: ref.watch(activeLoansProvider),
+    );
 
-    // Build day → transactions map for current month
     final dayMap = <int, List<Transaction>>{};
     for (final t in transactions) {
-      if (t.date.year == _currentMonth.year &&
-          t.date.month == _currentMonth.month) {
+      if (t.date.year == _month.year && t.date.month == _month.month) {
         dayMap.putIfAbsent(t.date.day, () => []).add(t);
       }
     }
-
-    // Build day → subscription list for current month
-    final subMap = <int, int>{};
-    for (final s in subscriptions) {
-      if (s.nextBillingDate.month == _currentMonth.month &&
-          s.nextBillingDate.year == _currentMonth.year) {
-        subMap[s.nextBillingDate.day] =
-            (subMap[s.nextBillingDate.day] ?? 0) + 1;
-      }
-    }
-
-    final selectedTxns =
-        _selectedDay == null
-              ? <Transaction>[]
-              : (dayMap[_selectedDay!.day] ?? [])
-          ..sort((a, b) => b.date.compareTo(a.date));
+    final monthTxns = dayMap.values.expand((l) => l).toList();
+    final dayTxns = [...(dayMap[_selected.day] ?? const <Transaction>[])]
+      ..sort((a, b) => b.date.compareTo(a.date));
+    final dayEvents = scheduled[_selected.day] ?? const <ScheduledEvent>[];
 
     final c = context.colors;
     return Scaffold(
       backgroundColor: c.background,
       body: Stack(
         children: [
-          _CalendarBg(),
+          const VxPageBackground(),
           SafeArea(
             bottom: false,
             child: Column(
               children: [
-                // ── Header ──────────────────────────────────────────────
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.screenPadding,
-                    AppSpacing.lg,
-                    AppSpacing.screenPadding,
-                    0,
-                  ),
-                  child: _CalHeader(
-                    month: _currentMonth,
-                    onBack: () => Navigator.of(context).pop(),
-                    onPrev: _prevMonth,
-                    onNext: _nextMonth,
+                VxPageHeader(
+                  title: 'Calendario',
+                  trailing: VxCircleButton(
+                    icon: Icons.today_rounded,
+                    label: 'Hoy',
+                    onTap: _goToday,
                   ),
                 ),
-                const SizedBox(height: AppSpacing.xl),
-                // ── Month summary pills ──────────────────────────────────
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.screenPadding,
-                  ),
-                  child: _MonthSummary(dayMap: dayMap),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                // ── Weekday headers ──────────────────────────────────────
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.screenPadding,
-                  ),
-                  child: _WeekdayRow(),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                // ── Calendar grid ────────────────────────────────────────
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.screenPadding,
-                  ),
-                  child: _CalendarGrid(
-                    month: _currentMonth,
-                    dayMap: dayMap,
-                    subMap: subMap,
-                    selectedDay: _selectedDay,
-                    stagger: _stagger,
-                    onDayTap: (day) => setState(() => _selectedDay = day),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                Divider(
-                  height: 1,
-                  thickness: 0.5,
-                  color: c.glassBorder,
-                  indent: AppSpacing.screenPadding,
-                  endIndent: AppSpacing.screenPadding,
-                ),
-                const SizedBox(height: AppSpacing.md),
-                // ── Selected day transactions ────────────────────────────
                 Expanded(
-                  child: _DayDetailPanel(
-                    selectedDay: _selectedDay,
-                    transactions: selectedTxns,
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.screenPadding,
+                      AppSpacing.sm,
+                      AppSpacing.screenPadding,
+                      120,
+                    ),
+                    children: [
+                      _MonthCard(
+                        month: _month,
+                        selected: _selected,
+                        dayMap: dayMap,
+                        scheduled: scheduled,
+                        onPrev: () => _shiftMonth(-1),
+                        onNext: () => _shiftMonth(1),
+                        onSelect: (d) {
+                          Haptics.selectionClick();
+                          setState(() => _selected = d);
+                        },
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      _MonthTotals(transactions: monthTxns),
+                      const SizedBox(height: AppSpacing.xl),
+                      _Agenda(
+                        day: _selected,
+                        transactions: dayTxns,
+                        events: dayEvents,
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -177,340 +152,146 @@ class _FinancialCalendarPageState extends ConsumerState<FinancialCalendarPage>
   }
 }
 
-// ── Background ────────────────────────────────────────────────────────────────
+// ── Month card ────────────────────────────────────────────────────────────────
 
-class _CalendarBg extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Positioned.fill(
-      child: Stack(
-        children: [
-          Container(color: context.colors.background),
-          Positioned(
-            top: -80,
-            right: -80,
-            child: Container(
-              width: 280,
-              height: 280,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    AppColors.emerald.withValues(alpha: 0.08),
-                    Colors.transparent,
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── Header ────────────────────────────────────────────────────────────────────
-
-class _CalHeader extends StatelessWidget {
-  const _CalHeader({
+class _MonthCard extends StatelessWidget {
+  const _MonthCard({
     required this.month,
-    required this.onBack,
+    required this.selected,
+    required this.dayMap,
+    required this.scheduled,
     required this.onPrev,
     required this.onNext,
+    required this.onSelect,
   });
+
   final DateTime month;
-  final VoidCallback onBack;
+  final DateTime selected;
+  final Map<int, List<Transaction>> dayMap;
+  final Map<int, List<ScheduledEvent>> scheduled;
   final VoidCallback onPrev;
   final VoidCallback onNext;
+  final ValueChanged<DateTime> onSelect;
+
+  static const _weekdays = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final raw = DateFormat('MMMM yyyy', 'es').format(month);
     final label = raw[0].toUpperCase() + raw.substring(1);
+    final cells = monthGrid(month.year, month.month);
+    final now = DateTime.now();
 
-    return Row(
-      children: [
-        GestureDetector(
-          onTap: onBack,
-          child: Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: context.colors.glass,
-              borderRadius: BorderRadius.circular(11),
-              border: Border.all(color: context.colors.glassBorder, width: 0.5),
-            ),
-            child: Icon(
-              Icons.arrow_back_rounded,
-              size: 18,
-              color: context.colors.textSecondary,
-            ),
-          ),
-        ),
-        const SizedBox(width: AppSpacing.md),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Calendario',
-                style: AppTypography.headingM.copyWith(
-                  color: context.colors.textPrimary,
+    return VxGlass(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.md,
+      ),
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onHorizontalDragEnd: (d) {
+          final v = d.primaryVelocity ?? 0;
+          if (v < -200) onNext();
+          if (v > 200) onPrev();
+        },
+        child: Column(
+          children: [
+            Row(
+              children: [
+                VxCircleButton(
+                  icon: Icons.chevron_left_rounded,
+                  label: 'Mes anterior',
+                  size: 36,
+                  onTap: onPrev,
                 ),
-              ),
-              Text(
-                'Financiero',
-                style: AppTypography.labelM.copyWith(
-                  color: context.colors.textTertiary,
-                ),
-              ),
-            ],
-          ),
-        ),
-        // Month navigation
-        _NavBtn(icon: Icons.chevron_left_rounded, onTap: onPrev),
-        const SizedBox(width: AppSpacing.sm),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            color: context.colors.glass,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: context.colors.glassBorder, width: 0.5),
-          ),
-          child: Text(
-            label,
-            style: AppTypography.labelM.copyWith(
-              color: context.colors.textPrimary,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-        const SizedBox(width: AppSpacing.sm),
-        _NavBtn(icon: Icons.chevron_right_rounded, onTap: onNext),
-      ],
-    );
-  }
-}
-
-class _NavBtn extends StatelessWidget {
-  const _NavBtn({required this.icon, required this.onTap});
-  final IconData icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 34,
-        height: 34,
-        decoration: BoxDecoration(
-          color: context.colors.glass,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: context.colors.glassBorder, width: 0.5),
-        ),
-        child: Icon(icon, size: 18, color: context.colors.textSecondary),
-      ),
-    );
-  }
-}
-
-// ── Month summary ─────────────────────────────────────────────────────────────
-
-class _MonthSummary extends ConsumerWidget {
-  const _MonthSummary({required this.dayMap});
-  final Map<int, List<Transaction>> dayMap;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final currency = ref.watch(currencySymbolProvider);
-    final allTxns = dayMap.values.expand((l) => l).toList();
-    final income = allTxns
-        .where((t) => t.isIncome)
-        .fold(0.0, (s, t) => s + t.amount);
-    final expenses = allTxns
-        .where((t) => !t.isIncome)
-        .fold(0.0, (s, t) => s + t.amount);
-
-    return Row(
-      children: [
-        Expanded(
-          child: _SummaryPill(
-            label: 'Ingresos',
-            value: '$currency${income.toStringAsFixed(0)}',
-            color: AppColors.positive,
-          ),
-        ),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(
-          child: _SummaryPill(
-            label: 'Gastos',
-            value: '$currency${expenses.toStringAsFixed(0)}',
-            color: AppColors.negative,
-          ),
-        ),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(
-          child: _SummaryPill(
-            label: 'Balance',
-            value: '$currency${(income - expenses).toStringAsFixed(0)}',
-            color: income >= expenses ? AppColors.positive : AppColors.negative,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _SummaryPill extends StatelessWidget {
-  const _SummaryPill({
-    required this.label,
-    required this.value,
-    required this.color,
-  });
-  final String label;
-  final String value;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 10,
-        vertical: AppSpacing.sm,
-      ),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-        border: Border.all(color: color.withValues(alpha: 0.18), width: 0.5),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: AppTypography.eyebrow.copyWith(
-              color: context.colors.textTertiary,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            value,
-            style: AppTypography.labelL.copyWith(
-              color: color,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── Weekday headers ───────────────────────────────────────────────────────────
-
-class _WeekdayRow extends StatelessWidget {
-  static const _days = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: _days.map((d) {
-        return Expanded(
-          child: Center(
-            child: Text(
-              d,
-              style: AppTypography.eyebrow.copyWith(
-                color: context.colors.textTertiary,
-                letterSpacing: 1,
-              ),
-            ),
-          ),
-        );
-      }).toList(),
-    );
-  }
-}
-
-// ── Calendar grid ─────────────────────────────────────────────────────────────
-
-class _CalendarGrid extends StatelessWidget {
-  const _CalendarGrid({
-    required this.month,
-    required this.dayMap,
-    required this.subMap,
-    required this.selectedDay,
-    required this.stagger,
-    required this.onDayTap,
-  });
-  final DateTime month;
-  final Map<int, List<Transaction>> dayMap;
-  final Map<int, int> subMap;
-  final DateTime? selectedDay;
-  final AnimationController stagger;
-  final ValueChanged<DateTime> onDayTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final firstDay = DateTime(month.year, month.month, 1);
-    // Monday = 0 offset; Monday weekday=1 → offset 0, Sunday weekday=7 → offset 6
-    final startOffset = (firstDay.weekday - 1) % 7;
-    final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
-    final totalCells = startOffset + daysInMonth;
-    final rows = (totalCells / 7).ceil();
-
-    return Column(
-      children: List.generate(rows, (row) {
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 4),
-          child: Row(
-            children: List.generate(7, (col) {
-              final cell = row * 7 + col;
-              final day = cell - startOffset + 1;
-              if (cell < startOffset || day > daysInMonth) {
-                return const Expanded(child: SizedBox(height: 44));
-              }
-              final date = DateTime(month.year, month.month, day);
-              final txns = dayMap[day] ?? [];
-              final subs = subMap[day] ?? 0;
-              final isSelected =
-                  selectedDay?.day == day &&
-                  selectedDay?.month == month.month &&
-                  selectedDay?.year == month.year;
-              final isToday =
-                  DateTime.now().day == day &&
-                  DateTime.now().month == month.month &&
-                  DateTime.now().year == month.year;
-
-              final animIndex = (row * 7 + col).clamp(0, 20);
-              final start = animIndex / 28;
-              final end = (start + 0.5).clamp(0.0, 1.0);
-
-              return Expanded(
-                child: FadeTransition(
-                  opacity: CurvedAnimation(
-                    parent: stagger,
-                    curve: Interval(start, end, curve: AppCurves.gentle),
-                  ),
-                  child: GestureDetector(
-                    onTap: () {
-                      Haptics.selectionClick();
-                      onDayTap(date);
-                    },
-                    child: _DayCell(
-                      day: day,
-                      txns: txns,
-                      subsCount: subs,
-                      isSelected: isSelected,
-                      isToday: isToday,
+                Expanded(
+                  child: Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    style: AppTypography.headingS.copyWith(
+                      color: c.textPrimary,
                     ),
                   ),
                 ),
-              );
-            }),
-          ),
-        );
-      }),
+                VxCircleButton(
+                  icon: Icons.chevron_right_rounded,
+                  label: 'Mes siguiente',
+                  size: 36,
+                  onTap: onNext,
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Row(
+              children: [
+                for (final d in _weekdays)
+                  Expanded(
+                    child: Center(
+                      child: Text(
+                        d,
+                        style: AppTypography.labelS.copyWith(
+                          color: c.textTertiary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            AnimatedSwitcher(
+              duration: AppMotion.enabled
+                  ? const Duration(milliseconds: 220)
+                  : Duration.zero,
+              child: Column(
+                key: ValueKey('${month.year}-${month.month}'),
+                children: [
+                  for (var row = 0; row < cells.length ~/ 7; row++)
+                    Row(
+                      children: [
+                        for (var col = 0; col < 7; col++)
+                          Expanded(child: _cell(cells[row * 7 + col], now)),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _Legend(color: AppColors.positive, label: 'Ingreso'),
+                const SizedBox(width: AppSpacing.lg),
+                _Legend(color: AppColors.negative, label: 'Gasto'),
+                const SizedBox(width: AppSpacing.lg),
+                _Legend(color: AppColors.warning, label: 'Programado'),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _cell(int? day, DateTime now) {
+    if (day == null) return const SizedBox(height: 48);
+    final date = DateTime(month.year, month.month, day);
+    final txns = dayMap[day] ?? const <Transaction>[];
+    return _DayCell(
+      day: day,
+      hasIncome: txns.any((t) => t.isIncome),
+      hasExpense: txns.any((t) => !t.isIncome),
+      hasScheduled: (scheduled[day] ?? const []).isNotEmpty,
+      isSelected:
+          selected.year == date.year &&
+          selected.month == date.month &&
+          selected.day == day,
+      isToday:
+          now.year == date.year && now.month == date.month && now.day == day,
+      onTap: () => onSelect(date),
     );
   }
 }
@@ -518,77 +299,88 @@ class _CalendarGrid extends StatelessWidget {
 class _DayCell extends StatelessWidget {
   const _DayCell({
     required this.day,
-    required this.txns,
-    required this.subsCount,
+    required this.hasIncome,
+    required this.hasExpense,
+    required this.hasScheduled,
     required this.isSelected,
     required this.isToday,
+    required this.onTap,
   });
+
   final int day;
-  final List<Transaction> txns;
-  final int subsCount;
+  final bool hasIncome;
+  final bool hasExpense;
+  final bool hasScheduled;
   final bool isSelected;
   final bool isToday;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final hasExpense = txns.any((t) => !t.isIncome);
-    final hasIncome = txns.any((t) => t.isIncome);
-    final hasSub = subsCount > 0;
-
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      height: 44,
-      margin: const EdgeInsets.all(1.5),
-      decoration: BoxDecoration(
-        color: isSelected
-            ? AppColors.emerald.withValues(alpha: 0.18)
-            : isToday
-            ? context.colors.glassMedium
-            : Colors.transparent,
-        borderRadius: BorderRadius.circular(10),
-        border: isSelected
-            ? Border.all(
-                color: AppColors.emerald.withValues(alpha: 0.5),
-                width: 1,
-              )
-            : isToday
-            ? Border.all(
-                color: AppColors.emerald.withValues(alpha: 0.3),
-                width: 0.5,
-              )
-            : null,
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            '$day',
-            style: AppTypography.labelM.copyWith(
-              color: isSelected
-                  ? AppColors.emerald
-                  : isToday
-                  ? context.colors.textPrimary
-                  : context.colors.textSecondary,
-              fontWeight: isSelected || isToday
-                  ? FontWeight.w700
-                  : FontWeight.w400,
-              fontSize: 13,
-            ),
+    final c = context.colors;
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: 'Día $day',
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox(
+          height: 48,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AnimatedContainer(
+                duration: AppMotion.enabled
+                    ? const Duration(milliseconds: 180)
+                    : Duration.zero,
+                width: 32,
+                height: 32,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: isSelected
+                      ? LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [AppColors.accent, AppColors.petroleum],
+                        )
+                      : null,
+                  border: !isSelected && isToday
+                      ? Border.all(color: AppColors.accent, width: 1.4)
+                      : null,
+                ),
+                child: Text(
+                  '$day',
+                  style: AppTypography.labelM.copyWith(
+                    color: isSelected
+                        ? Colors.white
+                        : isToday
+                        ? c.textPrimary
+                        : c.textSecondary,
+                    fontWeight: isSelected || isToday
+                        ? FontWeight.w700
+                        : FontWeight.w500,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 3),
+              SizedBox(
+                height: 4,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (hasIncome) const _Dot(color: AppColors.positive),
+                    if (hasExpense) const _Dot(color: AppColors.negative),
+                    if (hasScheduled) const _Dot(color: AppColors.warning),
+                  ],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 3),
-          // Indicator dots
-          if (hasExpense || hasIncome || hasSub)
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (hasIncome) _Dot(color: AppColors.positive),
-                if (hasExpense) _Dot(color: AppColors.negative),
-                if (hasSub) _Dot(color: AppColors.warning),
-              ],
-            )
-          else
-            const SizedBox(height: 5),
-        ],
+        ),
       ),
     );
   }
@@ -609,196 +401,258 @@ class _Dot extends StatelessWidget {
   }
 }
 
-// ── Day detail panel ──────────────────────────────────────────────────────────
+class _Legend extends StatelessWidget {
+  const _Legend({required this.color, required this.label});
+  final Color color;
+  final String label;
 
-class _DayDetailPanel extends ConsumerWidget {
-  const _DayDetailPanel({
-    required this.selectedDay,
-    required this.transactions,
-  });
-  final DateTime? selectedDay;
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _Dot(color: color),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: AppTypography.labelS.copyWith(
+            color: context.colors.textTertiary,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ── Month totals ──────────────────────────────────────────────────────────────
+
+class _MonthTotals extends ConsumerWidget {
+  const _MonthTotals({required this.transactions});
   final List<Transaction> transactions;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final currency = ref.watch(currencySymbolProvider);
-    if (selectedDay == null) {
-      return Center(
-        child: Text(
-          'Selecciona un día',
-          style: TextStyle(color: context.colors.textTertiary),
-        ),
-      );
-    }
+    final c = context.colors;
+    final sym = ref.watch(currencySymbolProvider);
+    final hide = ref.watch(hideAmountsProvider);
+    final income = totalOf(transactions, income: true);
+    final expense = totalOf(transactions, income: false);
+    final net = netOf(transactions);
+    String money(double v, {bool signed = false}) =>
+        maskMoney(hide, formatAmount(v, symbol: sym, signed: signed));
 
-    final raw = DateFormat('EEEE d \'de\' MMMM', 'es').format(selectedDay!);
-    final dayLabel = raw[0].toUpperCase() + raw.substring(1);
+    Widget stat(String label, String value, Color? color) => Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: AppTypography.labelS.copyWith(color: c.textTertiary),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.labelL.copyWith(
+              color: color ?? c.textPrimary,
+              fontWeight: FontWeight.w700,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    );
 
-    final income = transactions
-        .where((t) => t.isIncome)
-        .fold(0.0, (s, t) => s + t.amount);
-    final expenses = transactions
-        .where((t) => !t.isIncome)
-        .fold(0.0, (s, t) => s + t.amount);
+    return VxGlass(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.md,
+      ),
+      child: Row(
+        children: [
+          stat('Entró', money(income), income > 0 ? AppColors.positive : null),
+          stat('Salió', money(expense), null),
+          stat(
+            'Neto del mes',
+            money(net, signed: true),
+            net > 0
+                ? AppColors.positive
+                : net < 0
+                ? AppColors.negative
+                : null,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Agenda ────────────────────────────────────────────────────────────────────
+
+class _Agenda extends ConsumerWidget {
+  const _Agenda({
+    required this.day,
+    required this.transactions,
+    required this.events,
+  });
+
+  final DateTime day;
+  final List<Transaction> transactions;
+  final List<ScheduledEvent> events;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final sym = ref.watch(currencySymbolProvider);
+    final hide = ref.watch(hideAmountsProvider);
+    final cats = ref.watch(walletCategoriesProvider);
+    final net = netOf(transactions);
+
+    String money(double v) =>
+        maskMoney(hide, formatAmount(v, symbol: sym, signed: true));
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.screenPadding,
+          padding: const EdgeInsets.only(
+            left: AppSpacing.xs,
+            right: AppSpacing.xs,
+            bottom: AppSpacing.md,
           ),
           child: Row(
             children: [
               Expanded(
                 child: Text(
-                  dayLabel,
-                  style: AppTypography.labelL.copyWith(
-                    color: context.colors.textPrimary,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  dayGroupLabel(day, DateTime.now()),
+                  style: AppTypography.headingS.copyWith(color: c.textPrimary),
                 ),
               ),
-              if (transactions.isNotEmpty) ...[
-                _DayBadge(
-                  value: '+$currency${income.toStringAsFixed(0)}',
-                  color: AppColors.positive,
+              if (transactions.isNotEmpty)
+                Text(
+                  money(net),
+                  style: AppTypography.labelL.copyWith(
+                    color: net > 0 ? AppColors.positive : c.textTertiary,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
-                const SizedBox(width: AppSpacing.xs),
-                _DayBadge(
-                  value: '-$currency${expenses.toStringAsFixed(0)}',
-                  color: AppColors.negative,
+            ],
+          ),
+        ),
+        if (events.isEmpty && transactions.isEmpty)
+          VxGlass(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.lg,
+              vertical: AppSpacing.xl,
+            ),
+            child: Row(
+              children: [
+                VxGlyph(
+                  Icons.event_available_rounded,
+                  color: c.textTertiary,
+                  size: 40,
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Text(
+                    'Nada registrado ni programado este día.',
+                    style: AppTypography.bodyM.copyWith(color: c.textTertiary),
+                  ),
                 ),
               ],
-            ],
+            ),
           ),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Expanded(
-          child: transactions.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.event_available_rounded,
-                        size: 32,
-                        color: context.colors.textTertiary,
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      Text(
-                        'Sin movimientos este día',
-                        style: AppTypography.labelM.copyWith(
-                          color: context.colors.textTertiary,
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.screenPadding,
-                    0,
-                    AppSpacing.screenPadding,
-                    120,
-                  ),
-                  itemCount: transactions.length,
-                  separatorBuilder: (_, index) => Divider(
-                    height: 1,
-                    thickness: 0.5,
-                    color: context.colors.glassBorder,
-                    indent: AppSpacing.screenPadding,
-                    endIndent: AppSpacing.screenPadding,
-                  ),
-                  itemBuilder: (context, i) => Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.lg,
-                      vertical: AppSpacing.md,
-                    ),
-                    child: _CalTxnRow(transaction: transactions[i]),
-                  ),
-                ),
-        ),
-      ],
-    );
-  }
-}
-
-class _DayBadge extends StatelessWidget {
-  const _DayBadge({required this.value, required this.color});
-  final String value;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(AppSpacing.pillRadius),
-      ),
-      child: Text(
-        value,
-        style: AppTypography.labelS.copyWith(
-          color: color,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-}
-
-class _CalTxnRow extends ConsumerWidget {
-  const _CalTxnRow({required this.transaction});
-  final Transaction transaction;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final currency = ref.watch(currencySymbolProvider);
-    final cats = ref.watch(walletCategoriesProvider);
-    final t = transaction;
-    final cat = resolveCategory(t.category, cats);
-    return Row(
-      children: [
-        Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: cat.surface,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(cat.icon, size: 16, color: cat.color),
-        ),
-        const SizedBox(width: AppSpacing.md),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        if (events.isNotEmpty) ...[
+          VxSettingsSection(
+            title: 'Programado',
+            dividerIndent: kVxItemDividerIndent,
+            footer:
+                'Calculado con tus suscripciones, recurrentes y préstamos; aún no son movimientos.',
             children: [
-              Text(
-                t.merchant,
-                style: AppTypography.labelL.copyWith(
-                  color: context.colors.textPrimary,
-                ),
-              ),
-              Text(
-                cat.name,
-                style: AppTypography.labelS.copyWith(
-                  color: context.colors.textTertiary,
-                ),
-              ),
+              for (final e in events) _eventRow(context, e, cats, money),
             ],
           ),
-        ),
-        Text(
-          t.isIncome
-              ? '+$currency${t.amount.toStringAsFixed(2)}'
-              : '-$currency${t.amount.toStringAsFixed(2)}',
-          style: AppTypography.labelL.copyWith(
-            color: t.isIncome ? AppColors.positive : AppColors.negative,
-            fontWeight: FontWeight.w600,
+          if (transactions.isNotEmpty) const SizedBox(height: AppSpacing.xl),
+        ],
+        if (transactions.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.only(
+              left: AppSpacing.lg,
+              bottom: AppSpacing.sm,
+            ),
+            child: Text(
+              'Movimientos',
+              style: AppTypography.labelM.copyWith(
+                color: c.textTertiary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
-        ),
+          DayCard(
+            children: [
+              for (var i = 0; i < transactions.length; i++)
+                TransactionItem(
+                  transaction: transactions[i],
+                  isLast: i == transactions.length - 1,
+                  enableSwipe: false,
+                  showDate: false,
+                ),
+            ],
+          ),
+        ],
       ],
+    );
+  }
+
+  Widget _eventRow(
+    BuildContext context,
+    ScheduledEvent e,
+    List<WalletCategory> cats,
+    String Function(double) money,
+  ) {
+    final (
+      IconData icon,
+      Color color,
+      String kind,
+      Widget page,
+    ) = switch (e.source) {
+      Subscription s => (
+        s.icon,
+        s.color,
+        'Suscripción · ${s.frequency.label}',
+        const SubscriptionsPage(),
+      ),
+      RecurringTransaction r => (
+        resolveCategory(r.category, cats).icon,
+        resolveCategory(r.category, cats).color,
+        'Recurrente · ${r.frequency.label}',
+        const RecurringTransactionsPage(),
+      ),
+      Loan l => (
+        l.icon,
+        l.color,
+        l.type == LoanType.lentByMe ? 'Vence · te deben' : 'Vence · debes',
+        const LoansPage(),
+      ),
+      _ => (
+        Icons.event_rounded,
+        AppColors.warning,
+        'Programado',
+        const SubscriptionsPage(),
+      ),
+    };
+    return VxItemRow(
+      icon: icon,
+      color: color,
+      title: e.title,
+      subtitle: kind,
+      amount: money(e.isIncome ? e.amount : -e.amount),
+      amountColor: e.isIncome ? AppColors.positive : null,
+      caption: e.count > 1 ? '× ${e.count}' : null,
+      onTap: () =>
+          Navigator.of(context).push(MaterialPageRoute(builder: (_) => page)),
     );
   }
 }

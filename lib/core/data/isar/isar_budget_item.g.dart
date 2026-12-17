@@ -42,8 +42,13 @@ const IsarBudgetItemSchema = CollectionSchema(
       name: r'limit',
       type: IsarType.double,
     ),
-    r'name': PropertySchema(
+    r'limitCents': PropertySchema(
       id: 5,
+      name: r'limitCents',
+      type: IsarType.long,
+    ),
+    r'name': PropertySchema(
+      id: 6,
       name: r'name',
       type: IsarType.string,
     )
@@ -104,7 +109,8 @@ void _isarBudgetItemSerialize(
   writer.writeLong(offsets[2], object.colorValue);
   writer.writeLong(offsets[3], object.iconCodePoint);
   writer.writeDouble(offsets[4], object.limit);
-  writer.writeString(offsets[5], object.name);
+  writer.writeLong(offsets[5], object.limitCents);
+  writer.writeString(offsets[6], object.name);
 }
 
 IsarBudgetItem _isarBudgetItemDeserialize(
@@ -120,7 +126,8 @@ IsarBudgetItem _isarBudgetItemDeserialize(
   object.iconCodePoint = reader.readLong(offsets[3]);
   object.id = id;
   object.limit = reader.readDouble(offsets[4]);
-  object.name = reader.readString(offsets[5]);
+  object.limitCents = reader.readLongOrNull(offsets[5]);
+  object.name = reader.readString(offsets[6]);
   return object;
 }
 
@@ -142,6 +149,8 @@ P _isarBudgetItemDeserializeProp<P>(
     case 4:
       return (reader.readDouble(offset)) as P;
     case 5:
+      return (reader.readLongOrNull(offset)) as P;
+    case 6:
       return (reader.readString(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -868,6 +877,80 @@ extension IsarBudgetItemQueryFilter
   }
 
   QueryBuilder<IsarBudgetItem, IsarBudgetItem, QAfterFilterCondition>
+      limitCentsIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNull(
+        property: r'limitCents',
+      ));
+    });
+  }
+
+  QueryBuilder<IsarBudgetItem, IsarBudgetItem, QAfterFilterCondition>
+      limitCentsIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNotNull(
+        property: r'limitCents',
+      ));
+    });
+  }
+
+  QueryBuilder<IsarBudgetItem, IsarBudgetItem, QAfterFilterCondition>
+      limitCentsEqualTo(int? value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'limitCents',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<IsarBudgetItem, IsarBudgetItem, QAfterFilterCondition>
+      limitCentsGreaterThan(
+    int? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'limitCents',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<IsarBudgetItem, IsarBudgetItem, QAfterFilterCondition>
+      limitCentsLessThan(
+    int? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'limitCents',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<IsarBudgetItem, IsarBudgetItem, QAfterFilterCondition>
+      limitCentsBetween(
+    int? lower,
+    int? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'limitCents',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+      ));
+    });
+  }
+
+  QueryBuilder<IsarBudgetItem, IsarBudgetItem, QAfterFilterCondition>
       nameEqualTo(
     String value, {
     bool caseSensitive = true,
@@ -1079,6 +1162,20 @@ extension IsarBudgetItemQuerySortBy
     });
   }
 
+  QueryBuilder<IsarBudgetItem, IsarBudgetItem, QAfterSortBy>
+      sortByLimitCents() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'limitCents', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarBudgetItem, IsarBudgetItem, QAfterSortBy>
+      sortByLimitCentsDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'limitCents', Sort.desc);
+    });
+  }
+
   QueryBuilder<IsarBudgetItem, IsarBudgetItem, QAfterSortBy> sortByName() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'name', Sort.asc);
@@ -1173,6 +1270,20 @@ extension IsarBudgetItemQuerySortThenBy
     });
   }
 
+  QueryBuilder<IsarBudgetItem, IsarBudgetItem, QAfterSortBy>
+      thenByLimitCents() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'limitCents', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarBudgetItem, IsarBudgetItem, QAfterSortBy>
+      thenByLimitCentsDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'limitCents', Sort.desc);
+    });
+  }
+
   QueryBuilder<IsarBudgetItem, IsarBudgetItem, QAfterSortBy> thenByName() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'name', Sort.asc);
@@ -1222,6 +1333,13 @@ extension IsarBudgetItemQueryWhereDistinct
     });
   }
 
+  QueryBuilder<IsarBudgetItem, IsarBudgetItem, QDistinct>
+      distinctByLimitCents() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'limitCents');
+    });
+  }
+
   QueryBuilder<IsarBudgetItem, IsarBudgetItem, QDistinct> distinctByName(
       {bool caseSensitive = true}) {
     return QueryBuilder.apply(this, (query) {
@@ -1266,6 +1384,12 @@ extension IsarBudgetItemQueryProperty
   QueryBuilder<IsarBudgetItem, double, QQueryOperations> limitProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'limit');
+    });
+  }
+
+  QueryBuilder<IsarBudgetItem, int?, QQueryOperations> limitCentsProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'limitCents');
     });
   }
 

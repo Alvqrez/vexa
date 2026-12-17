@@ -5,6 +5,14 @@ import 'package:path_provider/path_provider.dart';
 
 class LocalPrefsService {
   static Map<String, dynamic>? _cache;
+  static bool _memoryOnly = false;
+
+  /// Tests only: start from an empty in-memory store and never touch disk.
+  @visibleForTesting
+  static void resetForTesting() {
+    _cache = {};
+    _memoryOnly = true;
+  }
 
   static Future<File> _getFile() async {
     final dir = await getApplicationDocumentsDirectory();
@@ -25,6 +33,7 @@ class LocalPrefsService {
   }
 
   static Future<void> _flush() async {
+    if (_memoryOnly) return;
     try {
       final file = await _getFile();
       final tmp = File('${file.path}.tmp');

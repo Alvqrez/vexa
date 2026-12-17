@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../subscriptions/presentation/providers/subscriptions_provider.dart';
 import 'home_provider.dart';
+import '../../../../core/money/cash_money.dart';
 
 class ProjectionPoint {
   const ProjectionPoint({
@@ -37,13 +38,13 @@ final financialProjectionProvider = Provider<FinancialProjection>((ref) {
   final subscriptions = ref.watch(subscriptionsProvider);
 
   // Calcular balance total actual
-  final currentBalance = accounts.fold<double>(0, (sum, a) => sum + a.balance);
+  final currentBalance = sumCash(accounts.map((a) => a.balance));
 
   // Análisis de transacciones últimos 30 días
-  final thirtyDaysAgo =
-      DateTime.now().subtract(const Duration(days: 30));
-  final recentTransactions =
-      transactions.where((t) => t.date.isAfter(thirtyDaysAgo)).toList();
+  final thirtyDaysAgo = DateTime.now().subtract(const Duration(days: 30));
+  final recentTransactions = transactions
+      .where((t) => t.date.isAfter(thirtyDaysAgo))
+      .toList();
 
   // Calcular ingresos y gastos de últimos 30 días
   double totalIncome = 0;
@@ -80,8 +81,11 @@ final financialProjectionProvider = Provider<FinancialProjection>((ref) {
     );
 
     // Count subscriptions due between today and 30 days from now (inclusive)
-    final isTodayOrAfter = nextDate.isAfter(today) || nextDate.isAtSameMomentAs(today);
-    final isWithin30Days = nextDate.isBefore(inThirtyDays) || nextDate.isAtSameMomentAs(inThirtyDays);
+    final isTodayOrAfter =
+        nextDate.isAfter(today) || nextDate.isAtSameMomentAs(today);
+    final isWithin30Days =
+        nextDate.isBefore(inThirtyDays) ||
+        nextDate.isAtSameMomentAs(inThirtyDays);
 
     if (isTodayOrAfter && isWithin30Days) {
       upcomingSubscriptions++;
@@ -94,11 +98,9 @@ final financialProjectionProvider = Provider<FinancialProjection>((ref) {
   final monthlyNet = averageMonthlyIncome - averageMonthlyExpense;
   final dailyNet = monthlyNet / 30.0;
 
-  projections.add(ProjectionPoint(
-    date: now,
-    balance: currentBalance,
-    label: 'Hoy',
-  ));
+  projections.add(
+    ProjectionPoint(date: now, balance: currentBalance, label: 'Hoy'),
+  );
 
   // Add projection points at 30, 60, 90 days
   // Each period adds exactly 30 days worth of net flow
@@ -106,11 +108,13 @@ final financialProjectionProvider = Provider<FinancialProjection>((ref) {
     final projectedDate = now.add(Duration(days: days));
     // Add exactly 30 days of net flow (not days * dailyNet)
     projectedBalance += (dailyNet * 30.0);
-    projections.add(ProjectionPoint(
-      date: projectedDate,
-      balance: projectedBalance,
-      label: '+${days}d',
-    ));
+    projections.add(
+      ProjectionPoint(
+        date: projectedDate,
+        balance: projectedBalance,
+        label: '+${days}d',
+      ),
+    );
   }
 
   return FinancialProjection(

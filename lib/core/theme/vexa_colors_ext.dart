@@ -4,7 +4,7 @@ import 'app_colors.dart';
 /// Theme-aware color resolver. Use [BuildContext.colors] to obtain one.
 ///
 /// Selects the correct light / dark variant for every theme-sensitive token.
-/// Brand / semantic colors (emerald, negative, category swatches…) are the
+/// Brand / semantic colors (accent, negative, category swatches…) are the
 /// same in both modes and are available directly from [AppColors].
 class VexaColors {
   const VexaColors._(this._dark);
@@ -23,12 +23,18 @@ class VexaColors {
 
   // ── Glass / overlays ────────────────────────────────────────────────────
   Color get glass => _dark ? AppColors.glassLight : AppColors.lightGlass;
-  Color get glassMedium =>
-      _dark ? AppColors.glassMedium : AppColors.lightGlass;
+  Color get glassMedium => _dark ? AppColors.glassMedium : AppColors.lightGlass;
   Color get glassBorder =>
       _dark ? AppColors.glassBorder : AppColors.lightGlassBorder;
   Color get glassBorderStrong =>
       _dark ? AppColors.glassBorderStrong : AppColors.lightGlassBorder;
+
+  /// Neutral "ink" at [alpha]: white on dark, near-black on light. Use for
+  /// subtle surface tints, hairlines, pressed/selected fills and input fills
+  /// that must stay visible in BOTH themes (replaces hard-coded
+  /// `Colors.white.withValues(alpha: …)`, which vanishes on light surfaces).
+  Color ink(double alpha) => (_dark ? Colors.white : AppColors.lightTextPrimary)
+      .withValues(alpha: alpha);
 
   // ── Typography ──────────────────────────────────────────────────────────
   Color get textPrimary =>
@@ -37,6 +43,9 @@ class VexaColors {
       _dark ? AppColors.textSecondary : AppColors.lightTextSecondary;
   Color get textTertiary =>
       _dark ? AppColors.textTertiary : AppColors.lightTextTertiary;
+  Color get textMuted =>
+      _dark ? AppColors.textMuted : AppColors.lightTextTertiary;
+  Color get cents => _dark ? AppColors.cents : AppColors.lightTextTertiary;
 
   // ── Gradient stops ──────────────────────────────────────────────────────
   Color get gradientTop =>

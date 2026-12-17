@@ -1,0 +1,17 @@
+{
+  "status": 200,
+  "body": {
+    "asset": "btc",
+    "vs": "mxn",
+    "horizon_days": null,
+    "total": 1,
+    "resolved": 0,
+    "pending": 1,
+    "brier_model": null,
+    "brier_baseline": null,
+    "hit_rate": null,
+    "skill": null,
+    "degraded": null,
+    "window": null
+  }
+}

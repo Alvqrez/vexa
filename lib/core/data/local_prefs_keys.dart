@@ -28,6 +28,7 @@ abstract final class LocalPrefsKeys {
 
   // ── Accounts ─────────────────────────────────────────────────────────────────
   static const lastAccountId = 'last_account_id';
+
   /// Per-account savings flag: append account ID → e.g. `account_savings_<id>`
   static const accountSavingsPrefix = 'account_savings_';
 

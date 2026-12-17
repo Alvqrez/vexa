@@ -10,6 +10,10 @@ class IsarLoan {
   late String name;
   late double amount;
   late double paidAmount;
+
+  /// Source of truth since money migration v1 (integer cents).
+  int? amountCents;
+  int? paidAmountCents;
   late String typeStr;
   late DateTime date;
   String? accountId;

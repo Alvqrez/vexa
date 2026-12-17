@@ -1,3 +1,5 @@
+import 'package:vexa_finance/shared/navigation/app_tabs.dart';
+import 'package:vexa_finance/shared/design_system/vx_components.dart';
 import 'package:flutter/material.dart';
 import 'package:vexa_finance/core/utils/haptics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,14 +15,12 @@ import '../providers/home_config_provider.dart';
 import '../providers/home_provider.dart';
 import '../widgets/accounts_carousel.dart';
 import '../widgets/balance_chart_card.dart';
-import '../widgets/budget_summary_card.dart';
 import '../widgets/categories_row.dart';
 import '../widgets/home_header.dart';
-import '../widgets/smart_insights_widget.dart';
-import '../widgets/summary_cards.dart';
+import '../widgets/for_you_carousel.dart';
+import '../widgets/home_hero.dart';
 import '../widgets/transactions_section.dart';
 import '../widgets/financial_projection_widget.dart';
-import '../../../education/presentation/widgets/daily_tip_card.dart';
 import '../../../budget/presentation/widgets/budget_notification_banner.dart';
 
 class HomePage extends ConsumerStatefulWidget {
@@ -34,6 +34,7 @@ class _HomePageState extends ConsumerState<HomePage>
     with SingleTickerProviderStateMixin {
   late AnimationController _stagger;
   bool _dataReady = false;
+  final _scroll = ValueNotifier<double>(0);
 
   @override
   void initState() {
@@ -53,6 +54,7 @@ class _HomePageState extends ConsumerState<HomePage>
   @override
   void dispose() {
     _stagger.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -72,56 +74,73 @@ class _HomePageState extends ConsumerState<HomePage>
         curve: Interval(start, end, curve: AppCurves.gentle),
       ),
       child: SlideTransition(
-        position: Tween<Offset>(
-          begin: const Offset(0, 0.10),
-          end: Offset.zero,
-        ).animate(CurvedAnimation(
-          parent: _stagger,
-          curve: Interval(start, end, curve: AppCurves.spring),
-        )),
+        position: Tween<Offset>(begin: const Offset(0, 0.10), end: Offset.zero)
+            .animate(
+              CurvedAnimation(
+                parent: _stagger,
+                curve: Interval(start, end, curve: AppCurves.spring),
+              ),
+            ),
         child: child,
       ),
     );
   }
 
   Widget _real(HomeSection section) => switch (section) {
-        HomeSection.balanceCard => const SummaryBalanceCard(),
-        HomeSection.accounts => const AccountsCarousel(),
-        HomeSection.summaryCards => const SummaryCardsRow(),
-        HomeSection.budgets => const BudgetSummaryCard(),
-        HomeSection.balanceChart => const BalanceChartCard(),
-        HomeSection.projection => const FinancialProjectionWidget(),
-        HomeSection.insights => const SmartInsightsWidget(),
-        HomeSection.tip => const DailyTipCard(),
-        HomeSection.categories => Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _SectionLabel(label: 'Categorías'),
-              const SizedBox(height: AppSpacing.md),
-              const CategoriesRow(),
-            ],
-          ),
-        HomeSection.transactions => const TransactionsSection(),
-      };
+    HomeSection.balanceCard => const Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        NetWorthHero(),
+        SizedBox(height: AppSpacing.xxl),
+        HomeQuickActions(),
+      ],
+    ),
+    HomeSection.accounts => const AccountsCarousel(),
+    HomeSection.summaryCards => const MonthPaceCard(),
+    HomeSection.upcoming => const UpcomingSection(),
+    // Budgets live in Plan; stored configs drop this section.
+    HomeSection.budgets => const SizedBox.shrink(),
+    HomeSection.balanceChart => const BalanceChartCard(),
+    HomeSection.projection => const FinancialProjectionWidget(),
+    HomeSection.insights => const ForYouCarousel(),
+    // Folded into the carousel; filtered out of stored configs.
+    HomeSection.tip => const SizedBox.shrink(),
+    HomeSection.categories => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _SectionLabel(label: 'Categorías'),
+        const SizedBox(height: AppSpacing.md),
+        const CategoriesRow(),
+      ],
+    ),
+    HomeSection.transactions => const TransactionsSection(),
+  };
 
   Widget _skeleton(HomeSection section) => switch (section) {
-        HomeSection.balanceCard => const _BalanceSkeleton(),
-        HomeSection.summaryCards => const _SummaryCardsSkeleton(),
-        HomeSection.balanceChart => const _ChartSkeleton(),
-        HomeSection.transactions => const _TransactionsSkeleton(),
-        _ => const _GenericSkeleton(),
-      };
+    HomeSection.balanceCard => const _BalanceSkeleton(),
+    HomeSection.summaryCards => const _SummaryCardsSkeleton(),
+    HomeSection.balanceChart => const _ChartSkeleton(),
+    HomeSection.transactions => const _TransactionsSkeleton(),
+    _ => const _GenericSkeleton(),
+  };
 
   Widget _buildSection(HomeSection section) {
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 380),
       switchInCurve: Curves.easeOutCubic,
       switchOutCurve: Curves.easeIn,
-      transitionBuilder: (child, anim) => FadeTransition(opacity: anim, child: child),
+      transitionBuilder: (child, anim) =>
+          FadeTransition(opacity: anim, child: child),
       child: _dataReady
-          ? KeyedSubtree(key: ValueKey('r_${section.name}'), child: _real(section))
-          : KeyedSubtree(key: ValueKey('s_${section.name}'), child: _skeleton(section)),
+          ? KeyedSubtree(
+              key: ValueKey('r_${section.name}'),
+              child: _real(section),
+            )
+          : KeyedSubtree(
+              key: ValueKey('s_${section.name}'),
+              child: _skeleton(section),
+            ),
     );
   }
 
@@ -137,25 +156,34 @@ class _HomePageState extends ConsumerState<HomePage>
       ref.read(balanceWarningProvider.notifier).state = null;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(
-          content: Row(
-            children: [
-              Icon(Icons.warning_amber_rounded,
-                  size: 16, color: AppColors.warning),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(msg,
-                    style: AppTypography.labelM
-                        .copyWith(color: context.colors.textPrimary)),
-              ),
-            ],
+        ..showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                Icon(
+                  Icons.warning_amber_rounded,
+                  size: 16,
+                  color: AppColors.warning,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    msg,
+                    style: AppTypography.labelM.copyWith(
+                      color: context.colors.textPrimary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            backgroundColor: context.colors.card,
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 6),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
+            ),
           ),
-          backgroundColor: context.colors.card,
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 6),
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppSpacing.cardRadius)),
-        ));
+        );
     });
 
     // Switch from skeleton to real content once accounts have loaded from Isar.
@@ -170,16 +198,17 @@ class _HomePageState extends ConsumerState<HomePage>
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness:
-            context.isDark ? Brightness.light : Brightness.dark,
-        systemNavigationBarColor:
-            Theme.of(context).scaffoldBackgroundColor,
+        statusBarIconBrightness: context.isDark
+            ? Brightness.light
+            : Brightness.dark,
+        systemNavigationBarColor: Theme.of(context).scaffoldBackgroundColor,
       ),
       child: Scaffold(
         backgroundColor: c.background,
         body: Stack(
           children: [
             const _Background(),
+            HomeCover(scroll: _scroll),
             SafeArea(
               bottom: false,
               child: RefreshIndicator(
@@ -188,39 +217,48 @@ class _HomePageState extends ConsumerState<HomePage>
                 color: AppColors.emerald,
                 strokeWidth: 2.5,
                 displacement: 48,
-                child: CustomScrollView(
-                  physics: const BouncingScrollPhysics(
-                    parent: AlwaysScrollableScrollPhysics(),
-                  ),
-                  slivers: [
-                    SliverPadding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.screenPadding,
-                      ),
-                      sliver: SliverList(
-                        delegate: SliverChildListDelegate([
-                          const BudgetNotificationBanner(),
-                          const SizedBox(height: AppSpacing.lg),
-
-                          // ── Header (always visible) ────────────────────
-                          _section(0, const HomeHeader()),
-                          const SizedBox(height: AppSpacing.xxl),
-
-                          // ── Config-driven sections ─────────────────────
-                          for (int i = 0; i < visible.length; i++) ...[
-                            _section(i + 1, _buildSection(visible[i].section)),
-                            SizedBox(height: _spacingAfter(visible[i].section)),
-                          ],
-
-                          SizedBox(
-                            height: AppSpacing.bottomNavHeight +
-                                AppSpacing.bottomNavBottomPadding +
-                                AppSpacing.xxxl,
-                          ),
-                        ]),
-                      ),
+                child: NotificationListener<ScrollNotification>(
+                  onNotification: (n) {
+                    if (n.depth == 0 && n.metrics.axis == Axis.vertical) {
+                      _scroll.value = n.metrics.pixels;
+                    }
+                    return false;
+                  },
+                  child: CustomScrollView(
+                    physics: const BouncingScrollPhysics(
+                      parent: AlwaysScrollableScrollPhysics(),
                     ),
-                  ],
+                    slivers: [
+                      SliverPadding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.screenPadding,
+                        ),
+                        sliver: SliverList(
+                          delegate: SliverChildListDelegate([
+                            const BudgetNotificationBanner(),
+                            const SizedBox(height: AppSpacing.sm),
+
+                            // ── Header (always visible) ────────────────────
+                            _section(0, const HomeHeader()),
+                            const SizedBox(height: AppSpacing.xxxl),
+
+                            // ── Config-driven sections ─────────────────────
+                            for (int i = 0; i < visible.length; i++) ...[
+                              _section(
+                                i + 1,
+                                _buildSection(visible[i].section),
+                              ),
+                              SizedBox(
+                                height: _spacingAfter(visible[i].section),
+                              ),
+                            ],
+
+                            NavBarClearance(extra: AppSpacing.xxxl),
+                          ]),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -230,7 +268,8 @@ class _HomePageState extends ConsumerState<HomePage>
     );
   }
 
-  double _spacingAfter(HomeSection section) => AppSpacing.xl;
+  double _spacingAfter(HomeSection section) =>
+      section == HomeSection.balanceCard ? AppSpacing.xxxl : 28;
 }
 
 // ── Background ────────────────────────────────────────────────────────────────
@@ -239,64 +278,8 @@ class _Background extends StatelessWidget {
   const _Background();
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Positioned.fill(
-      child: Stack(
-        children: [
-          Container(color: c.background),
-          // Top-right: petroleum
-          Positioned(
-            top: -140,
-            right: -100,
-            child: Container(
-              width: 380,
-              height: 380,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(colors: [
-                  AppColors.petroleum.withValues(alpha: 0.16),
-                  Colors.transparent,
-                ]),
-              ),
-            ),
-          ),
-          // Mid-left: emerald
-          Positioned(
-            top: 280,
-            left: -120,
-            child: Container(
-              width: 300,
-              height: 300,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(colors: [
-                  AppColors.emerald.withValues(alpha: 0.06),
-                  Colors.transparent,
-                ]),
-              ),
-            ),
-          ),
-          // Bottom-right: purple accent
-          Positioned(
-            bottom: 80,
-            right: -80,
-            child: Container(
-              width: 260,
-              height: 260,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(colors: [
-                  AppColors.catShopping.withValues(alpha: 0.07),
-                  Colors.transparent,
-                ]),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      const VxPageBackground(anchor: VxAuroraAnchor.center);
 }
 
 // ── Section label ─────────────────────────────────────────────────────────────
@@ -362,22 +345,20 @@ class _SummaryCardsSkeleton extends StatelessWidget {
 class _CardSkel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
+    return VxGlass(
+      radius: AppSpacing.cardRadius,
+      shadow: false,
       padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-        border: Border.all(color: c.glassBorder, width: 0.5),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(children: [
-            SkeletonPlaceholder(width: 32, height: 32, borderRadius: 10),
-            const SizedBox(width: 8),
-            SkeletonPlaceholder(width: 60, height: 10, borderRadius: 5),
-          ]),
+          Row(
+            children: [
+              SkeletonPlaceholder(width: 32, height: 32, borderRadius: 10),
+              const SizedBox(width: 8),
+              SkeletonPlaceholder(width: 60, height: 10, borderRadius: 5),
+            ],
+          ),
           const SizedBox(height: AppSpacing.md),
           SkeletonPlaceholder(width: 100, height: 22, borderRadius: 8),
           const SizedBox(height: 6),
@@ -393,15 +374,11 @@ class _ChartSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     return SkeletonLoader(
-      child: Container(
+      child: VxGlass(
+        radius: AppSpacing.cardRadius,
+        shadow: false,
         padding: const EdgeInsets.all(AppSpacing.lg),
-        decoration: BoxDecoration(
-          color: c.card,
-          borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-          border: Border.all(color: c.glassBorder, width: 0.5),
-        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -413,7 +390,11 @@ class _ChartSkeleton extends StatelessWidget {
               ],
             ),
             const SizedBox(height: AppSpacing.md),
-            SkeletonPlaceholder(width: double.infinity, height: 180, borderRadius: 10),
+            SkeletonPlaceholder(
+              width: double.infinity,
+              height: 180,
+              borderRadius: 10,
+            ),
             const SizedBox(height: AppSpacing.md),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -447,30 +428,41 @@ class _TransactionsSkeleton extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.md),
-          Container(
-            decoration: BoxDecoration(
-              color: c.card,
-              borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-              border: Border.all(color: c.glassBorder, width: 0.5),
-            ),
+          VxGlass(
+            radius: AppSpacing.cardRadius,
+            shadow: false,
             child: Column(
               children: List.generate(4, (i) {
                 return Column(
                   children: [
                     Padding(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.md, vertical: AppSpacing.md),
+                        horizontal: AppSpacing.md,
+                        vertical: AppSpacing.md,
+                      ),
                       child: Row(
                         children: [
-                          SkeletonPlaceholder(width: 46, height: 46, borderRadius: 14),
+                          SkeletonPlaceholder(
+                            width: 46,
+                            height: 46,
+                            borderRadius: 14,
+                          ),
                           const SizedBox(width: AppSpacing.md),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                SkeletonPlaceholder(width: 110 + (i % 3) * 20.0, height: 13, borderRadius: 5),
+                                SkeletonPlaceholder(
+                                  width: 110 + (i % 3) * 20.0,
+                                  height: 13,
+                                  borderRadius: 5,
+                                ),
                                 const SizedBox(height: 6),
-                                SkeletonPlaceholder(width: 70, height: 10, borderRadius: 5),
+                                SkeletonPlaceholder(
+                                  width: 70,
+                                  height: 10,
+                                  borderRadius: 5,
+                                ),
                               ],
                             ),
                           ),
@@ -478,9 +470,17 @@ class _TransactionsSkeleton extends StatelessWidget {
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
-                              SkeletonPlaceholder(width: 55, height: 13, borderRadius: 5),
+                              SkeletonPlaceholder(
+                                width: 55,
+                                height: 13,
+                                borderRadius: 5,
+                              ),
                               const SizedBox(height: 5),
-                              SkeletonPlaceholder(width: 38, height: 10, borderRadius: 8),
+                              SkeletonPlaceholder(
+                                width: 38,
+                                height: 10,
+                                borderRadius: 8,
+                              ),
                             ],
                           ),
                         ],
@@ -488,8 +488,14 @@ class _TransactionsSkeleton extends StatelessWidget {
                     ),
                     if (i < 3)
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                        child: Divider(height: 1, thickness: 0.5, color: c.glassBorder),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                        ),
+                        child: Divider(
+                          height: 1,
+                          thickness: 0.5,
+                          color: c.glassBorder,
+                        ),
                       ),
                   ],
                 );

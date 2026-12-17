@@ -1,3 +1,5 @@
+import 'package:vexa_finance/shared/navigation/app_tabs.dart';
+import 'package:vexa_finance/shared/design_system/vx_components.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:vexa_finance/core/providers/settings_provider.dart';
@@ -17,10 +19,13 @@ import '../providers/vexa_score_provider.dart';
 import '../providers/coach_insights_provider.dart';
 import '../widgets/coach_charts.dart';
 import '../widgets/cashflow_projection_section.dart';
+import '../../../../shared/design_system/vx_motion.dart';
+import '../../../../shared/widgets/drag_handle.dart';
 import 'time_machine_page.dart';
 
 /// Centro de inteligencia financiera de Vexa.
-/// Rediseñado: Score + 3 acciones rápidas + selector Insights / Tu mes.
+/// One scroll: Vexa Score ring, today's insights, tools, and the month in
+/// detail.
 class VexaCoachPage extends ConsumerStatefulWidget {
   const VexaCoachPage({super.key});
 
@@ -31,9 +36,7 @@ class VexaCoachPage extends ConsumerStatefulWidget {
 class _VexaCoachPageState extends ConsumerState<VexaCoachPage>
     with SingleTickerProviderStateMixin {
   late AnimationController _stagger;
-  int _tab = 0; // 0 = Insights, 1 = Tu mes
-
-  static const _sectionCount = 5;
+  static const _sectionCount = 6;
 
   @override
   void initState() {
@@ -59,12 +62,13 @@ class _VexaCoachPageState extends ConsumerState<VexaCoachPage>
         curve: Interval(start, end, curve: AppCurves.gentle),
       ),
       child: SlideTransition(
-        position: Tween<Offset>(
-                begin: const Offset(0, 0.10), end: Offset.zero)
-            .animate(CurvedAnimation(
-          parent: _stagger,
-          curve: Interval(start, end, curve: AppCurves.spring),
-        )),
+        position: Tween<Offset>(begin: const Offset(0, 0.10), end: Offset.zero)
+            .animate(
+              CurvedAnimation(
+                parent: _stagger,
+                curve: Interval(start, end, curve: AppCurves.spring),
+              ),
+            ),
         child: child,
       ),
     );
@@ -93,10 +97,11 @@ class _VexaCoachPageState extends ConsumerState<VexaCoachPage>
             slivers: [
               SliverPadding(
                 padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.screenPadding),
+                  horizontal: AppSpacing.screenPadding,
+                ),
                 sliver: SliverList(
                   delegate: SliverChildListDelegate([
-                    const SizedBox(height: AppSpacing.lg),
+                    const SizedBox(height: AppSpacing.sm),
 
                     // ── Header ────────────────────────────────────────────
                     _reveal(0, const _CoachHeader()),
@@ -104,51 +109,20 @@ class _VexaCoachPageState extends ConsumerState<VexaCoachPage>
 
                     // ── Vexa Score ────────────────────────────────────────
                     _reveal(1, const _VexaScoreCard()),
-                    const SizedBox(height: AppSpacing.lg),
+                    const SizedBox(height: AppSpacing.xxxl),
 
-                    // ── 3 quick-action chips ──────────────────────────────
-                    _reveal(2, _QuickActionRow(
-                      onProjection: _showProjection,
-                    )),
-                    const SizedBox(height: AppSpacing.xl),
+                    // ── Lo importante hoy ─────────────────────────────────
+                    _reveal(2, const _InsightsSection()),
+                    const SizedBox(height: AppSpacing.xxxl),
 
-                    // ── Tab selector ──────────────────────────────────────
-                    _reveal(3, _CoachTabSelector(
-                      selected: _tab,
-                      onChanged: (t) => setState(() => _tab = t),
-                    )),
-                    const SizedBox(height: AppSpacing.lg),
+                    // ── Herramientas ──────────────────────────────────────
+                    _reveal(3, _QuickActionRow(onProjection: _showProjection)),
+                    const SizedBox(height: AppSpacing.xxxl),
 
-                    // ── Tab content ───────────────────────────────────────
-                    _reveal(
-                      4,
-                      AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 280),
-                        switchInCurve: Curves.easeOutCubic,
-                        switchOutCurve: Curves.easeInCubic,
-                        transitionBuilder: (child, anim) => FadeTransition(
-                          opacity: anim,
-                          child: SlideTransition(
-                            position: Tween<Offset>(
-                              begin: const Offset(0, 0.04),
-                              end: Offset.zero,
-                            ).animate(anim),
-                            child: child,
-                          ),
-                        ),
-                        child: _tab == 0
-                            ? const _InsightsSection(
-                                key: ValueKey('insights'))
-                            : const _MonthAnalysis(
-                                key: ValueKey('month')),
-                      ),
-                    ),
+                    // ── Tu mes ────────────────────────────────────────────
+                    _reveal(4, const _MonthAnalysis()),
 
-                    const SizedBox(
-                      height: AppSpacing.bottomNavHeight +
-                          AppSpacing.bottomNavBottomPadding +
-                          AppSpacing.xxxl,
-                    ),
+                    const NavBarClearance(extra: AppSpacing.xxxl),
                   ]),
                 ),
               ),
@@ -166,46 +140,7 @@ class _CoachBg extends StatelessWidget {
   const _CoachBg();
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Positioned.fill(
-      child: Stack(
-        children: [
-          Container(color: c.background),
-          Positioned(
-            top: -100,
-            left: -80,
-            child: Container(
-              width: 320,
-              height: 320,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(colors: [
-                  AppColors.emerald.withValues(alpha: 0.10),
-                  Colors.transparent,
-                ]),
-              ),
-            ),
-          ),
-          Positioned(
-            top: 380,
-            right: -100,
-            child: Container(
-              width: 280,
-              height: 280,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(colors: [
-                  AppColors.petroleum.withValues(alpha: 0.12),
-                  Colors.transparent,
-                ]),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => const VxPageBackground();
 }
 
 // ── Header ────────────────────────────────────────────────────────────────────
@@ -219,34 +154,29 @@ class _CoachHeader extends ConsumerWidget {
     return Row(
       children: [
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Vexa Coach',
-                  style:
-                      AppTypography.headingM.copyWith(color: c.textPrimary)),
-              const SizedBox(height: 2),
-              Text('Tu centro de inteligencia financiera',
-                  style:
-                      AppTypography.labelM.copyWith(color: c.textTertiary)),
-            ],
+          child: Text(
+            'Coach',
+            style: AppTypography.titleL.copyWith(color: c.textPrimary),
           ),
         ),
-        GestureDetector(
+        VxPressable(
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const FinancialCalendarPage()),
           ),
-          child: Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: c.glass,
-              borderRadius: BorderRadius.circular(11),
-              border: Border.all(color: c.glassBorder, width: 0.5),
+          semanticLabel: 'Calendario financiero',
+          child: VxGlass(
+            role: VxGlassRole.control,
+            shape: BoxShape.circle,
+            shadow: false,
+            child: SizedBox.square(
+              dimension: 40,
+              child: Icon(
+                Icons.calendar_month_rounded,
+                size: 19,
+                color: c.textPrimary,
+              ),
             ),
-            child: Icon(Icons.calendar_month_rounded,
-                size: 17, color: c.textSecondary),
           ),
         ),
       ],
@@ -272,7 +202,9 @@ class _VexaScoreCardState extends ConsumerState<_VexaScoreCard>
   void initState() {
     super.initState();
     _arc = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 1400));
+      vsync: this,
+      duration: const Duration(milliseconds: 1400),
+    );
     _arcAnim = CurvedAnimation(parent: _arc, curve: Curves.easeOutCubic);
     Future.delayed(const Duration(milliseconds: 300), () {
       if (mounted) _arc.forward();
@@ -294,40 +226,33 @@ class _VexaScoreCardState extends ConsumerState<_VexaScoreCard>
     final color = level.color;
 
     if (!score.hasData) {
-      return Container(
+      return VxGlass(
+        radius: AppSpacing.cardRadiusL,
+        shadow: false,
         padding: const EdgeInsets.all(AppSpacing.xl),
-        decoration: BoxDecoration(
-          color: c.card,
-          borderRadius: BorderRadius.circular(AppSpacing.cardRadiusL),
-          border: Border.all(color: c.glassBorder, width: 0.5),
-        ),
         child: Row(
           children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: AppColors.emeraldSurface,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: const Icon(Icons.speed_rounded,
-                  size: 24, color: AppColors.emerald),
-            ),
+            VxGlyph(Icons.speed_rounded, color: AppColors.emerald, size: 48),
             const SizedBox(width: AppSpacing.lg),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Tu Vexa Score',
-                      style: AppTypography.labelL.copyWith(
-                          color: c.textPrimary,
-                          fontWeight: FontWeight.w700)),
+                  Text(
+                    'Tu Vexa Score',
+                    style: AppTypography.labelL.copyWith(
+                      color: c.textPrimary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                   const SizedBox(height: 4),
                   Text(
                     'Registra tus primeros movimientos para calcular '
                     'tu puntuación financiera.',
-                    style: AppTypography.labelM
-                        .copyWith(color: c.textSecondary, height: 1.4),
+                    style: AppTypography.labelM.copyWith(
+                      color: c.textSecondary,
+                      height: 1.4,
+                    ),
                   ),
                 ],
               ),
@@ -340,151 +265,142 @@ class _VexaScoreCardState extends ConsumerState<_VexaScoreCard>
     final weakest = score.weakestFactor;
     final delta = deltaAsync.valueOrNull;
 
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.xl),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            color.withValues(alpha: 0.14),
-            color.withValues(alpha: 0.04),
-          ],
-        ),
-        borderRadius: BorderRadius.circular(AppSpacing.cardRadiusL),
-        border: Border.all(color: color.withValues(alpha: 0.30), width: 0.5),
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              AnimatedBuilder(
-                animation: _arcAnim,
-                builder: (_, child) => SizedBox(
-                  width: 110,
-                  height: 110,
-                  child: CustomPaint(
-                    painter: _ScoreArcPainter(
-                      progress: score.score / 100 * _arcAnim.value,
-                      color: color,
-                      trackColor: color.withValues(alpha: 0.12),
-                    ),
-                    child: Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            '${(score.score * _arcAnim.value).round()}',
-                            style: AppTypography.headingM.copyWith(
-                              color: color,
-                              fontSize: 30,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          Text('de 100',
-                              style: AppTypography.labelS.copyWith(
-                                  color: c.textTertiary, fontSize: 9)),
-                        ],
+    return Column(
+      children: [
+        // Big centred ring.
+        AnimatedBuilder(
+          animation: _arcAnim,
+          builder: (_, _) => SizedBox(
+            width: 210,
+            height: 210,
+            child: CustomPaint(
+              painter: _ScoreArcPainter(
+                progress: score.score / 100 * _arcAnim.value,
+                color: color,
+                trackColor: c.ink(0.08),
+              ),
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'VEXA SCORE',
+                      style: AppTypography.eyebrow.copyWith(
+                        color: c.textTertiary,
                       ),
                     ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.xl),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('VEXA SCORE',
-                        style: AppTypography.eyebrow
-                            .copyWith(color: c.textTertiary)),
                     const SizedBox(height: 4),
-                    Text(level.label,
-                        style: AppTypography.headingS.copyWith(
-                            color: color, fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 6),
-                    if (delta != null && delta.abs() >= 0.5)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 9, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: delta >= 0
-                              ? AppColors.emeraldSurface
-                              : AppColors.negativeSurface,
-                          borderRadius: BorderRadius.circular(
-                              AppSpacing.pillRadius),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              delta >= 0
-                                  ? Icons.arrow_upward_rounded
-                                  : Icons.arrow_downward_rounded,
-                              size: 11,
-                              color: delta >= 0
-                                  ? AppColors.emerald
-                                  : AppColors.negative,
-                            ),
-                            const SizedBox(width: 3),
-                            Text(
-                              '${delta.abs().round()} pts esta semana',
-                              style: AppTypography.labelS.copyWith(
-                                color: delta >= 0
-                                    ? AppColors.emerald
-                                    : AppColors.negative,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-                      )
-                    else
-                      Text('Se actualiza cada semana',
-                          style: AppTypography.labelS
-                              .copyWith(color: c.textTertiary)),
+                    Text(
+                      '${(score.score * _arcAnim.value).round()}',
+                      style: AppTypography.displayXL.copyWith(
+                        color: c.textPrimary,
+                        fontSize: 60,
+                      ),
+                    ),
+                    Text(
+                      level.label,
+                      style: AppTypography.labelL.copyWith(
+                        color: color,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ],
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          Row(
-            children: [
-              _FactorPill(label: 'Ahorro', value: score.savingsScore),
-              const SizedBox(width: 6),
-              _FactorPill(label: 'Presupuesto', value: score.budgetScore),
-              const SizedBox(width: 6),
-              _FactorPill(
-                  label: 'Consistencia', value: score.consistencyScore),
-              const SizedBox(width: 6),
-              _FactorPill(label: 'Control', value: score.excessScore),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(AppSpacing.md),
-            decoration: BoxDecoration(
-              color: c.glass,
-              borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-              border: Border.all(color: c.glassBorder, width: 0.5),
             ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.tips_and_updates_outlined,
-                    size: 15, color: AppColors.warning),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Text(
-                    'Tu punto débil es ${weakest.name.toLowerCase()} '
-                    '(${weakest.value.round()}/100). ${weakest.advice}',
-                    style: AppTypography.labelS.copyWith(
-                        color: c.textSecondary, height: 1.45),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        if (delta != null && delta.abs() >= 0.5)
+          _PointsDelta(delta: delta)
+        else
+          Text(
+            'Se actualiza cada semana',
+            style: AppTypography.labelM.copyWith(color: c.textTertiary),
+          ),
+        const SizedBox(height: AppSpacing.xl),
+        VxSurface(
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  _FactorPill(label: 'Ahorro', value: score.savingsScore),
+                  const SizedBox(width: AppSpacing.lg),
+                  _FactorPill(label: 'Presupuesto', value: score.budgetScore),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Row(
+                children: [
+                  _FactorPill(
+                    label: 'Consistencia',
+                    value: score.consistencyScore,
                   ),
-                ),
-              ],
+                  const SizedBox(width: AppSpacing.lg),
+                  _FactorPill(label: 'Control', value: score.excessScore),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Divider(height: 1, thickness: 0.5, color: c.glassBorder),
+              const SizedBox(height: AppSpacing.md),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(
+                    Icons.tips_and_updates_rounded,
+                    size: 18,
+                    color: AppColors.warning,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      'Tu punto débil es ${weakest.name.toLowerCase()} '
+                      '(${weakest.value.round()}/100). ${weakest.advice}',
+                      style: AppTypography.bodyS.copyWith(
+                        color: c.textSecondary,
+                        height: 1.45,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// "↑ 3 pts esta semana", signed with an arrow and colour.
+class _PointsDelta extends StatelessWidget {
+  const _PointsDelta({required this.delta});
+  final double delta;
+
+  @override
+  Widget build(BuildContext context) {
+    final up = delta >= 0;
+    final color = up ? AppColors.positive : AppColors.negative;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(AppSpacing.pillRadius),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            up ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
+            size: 13,
+            color: color,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            '${up ? '+' : '−'}${delta.abs().round()} pts esta semana',
+            style: AppTypography.labelM.copyWith(
+              color: color,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ],
@@ -502,22 +418,35 @@ class _FactorPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final color = value >= 70
-        ? AppColors.emerald
+        ? AppColors.positive
         : value >= 40
-            ? AppColors.warning
-            : AppColors.negative;
+        ? AppColors.warning
+        : AppColors.negative;
     return Expanded(
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('${value.round()}',
-              style: AppTypography.labelL
-                  .copyWith(color: color, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 2),
-          Text(label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTypography.labelS
-                  .copyWith(color: c.textTertiary, fontSize: 9)),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.labelM.copyWith(color: c.textSecondary),
+                ),
+              ),
+              Text(
+                '${value.round()}',
+                style: AppTypography.labelL.copyWith(
+                  color: c.textPrimary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          VxPaceBar(fraction: value / 100, color: color, height: 5),
         ],
       ),
     );
@@ -537,7 +466,7 @@ class _ScoreArcPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.width / 2 - 6;
+    final radius = size.width / 2 - 8;
     const startAngle = math.pi * 0.75;
     const sweepAngle = math.pi * 1.5;
 
@@ -548,7 +477,7 @@ class _ScoreArcPainter extends CustomPainter {
       false,
       Paint()
         ..color = trackColor
-        ..strokeWidth = 8
+        ..strokeWidth = 12
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round,
     );
@@ -563,12 +492,10 @@ class _ScoreArcPainter extends CustomPainter {
       Paint()
         ..shader = SweepGradient(
           startAngle: startAngle,
-          endAngle:
-              startAngle + sweepAngle * progress.clamp(0.0, 1.0),
+          endAngle: startAngle + sweepAngle * progress.clamp(0.0, 1.0),
           colors: [color.withValues(alpha: 0.5), color],
-        ).createShader(
-            Rect.fromCircle(center: center, radius: radius))
-        ..strokeWidth = 8
+        ).createShader(Rect.fromCircle(center: center, radius: radius))
+        ..strokeWidth = 12
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round,
     );
@@ -587,238 +514,88 @@ class _QuickActionRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: _ActionChip(
-            icon: Icons.timeline_rounded,
-            label: 'Proyección',
-            color: AppColors.petroleum,
-            subtitle: '30–90 días',
-            onTap: onProjection,
-          ),
-        ),
-        const SizedBox(width: AppSpacing.md),
-        Expanded(
-          child: _ActionChip(
-            icon: Icons.history_toggle_off_rounded,
-            label: 'Time Machine',
-            color: const Color(0xFF7C5CFC),
-            subtitle: 'Simular futuro',
-            onTap: () {
-              Haptics.lightImpact();
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const TimeMachinePage()),
-              );
-            },
-          ),
+        const VxSectionHeader(title: 'Herramientas'),
+        const SizedBox(height: AppSpacing.md),
+        Row(
+          children: [
+            Expanded(
+              child: _ActionChip(
+                icon: Icons.timeline_rounded,
+                label: 'Proyección',
+                color: AppColors.petroleum,
+                subtitle: 'Tu saldo a 30–90 días',
+                onTap: onProjection,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: _ActionChip(
+                icon: Icons.history_toggle_off_rounded,
+                label: 'Time Machine',
+                color: AppColors.accent,
+                subtitle: 'Simula tu futuro',
+                onTap: () {
+                  Haptics.lightImpact();
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const TimeMachinePage()),
+                  );
+                },
+              ),
+            ),
+          ],
         ),
       ],
     );
   }
 }
 
-class _ActionChip extends StatefulWidget {
+class _ActionChip extends StatelessWidget {
   const _ActionChip({
     required this.icon,
     required this.label,
     required this.color,
     required this.onTap,
-    this.subtitle,
+    required this.subtitle,
   });
   final IconData icon;
   final String label;
   final Color color;
   final VoidCallback onTap;
-  final String? subtitle;
-
-  @override
-  State<_ActionChip> createState() => _ActionChipState();
-}
-
-class _ActionChipState extends State<_ActionChip>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _press;
-
-  @override
-  void initState() {
-    super.initState();
-    _press = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 90),
-      lowerBound: 0.94,
-      upperBound: 1.0,
-      value: 1.0,
-    );
-  }
-
-  @override
-  void dispose() {
-    _press.dispose();
-    super.dispose();
-  }
+  final String subtitle;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return GestureDetector(
-      onTapDown: (_) => _press.reverse(),
-      onTapUp: (_) {
-        _press.forward();
-        widget.onTap();
-      },
-      onTapCancel: () => _press.forward(),
-      child: ScaleTransition(
-        scale: _press,
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md, vertical: AppSpacing.md),
-          decoration: BoxDecoration(
-            color: c.card,
-            borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-            border: Border.all(
-                color: widget.color.withValues(alpha: 0.25), width: 0.5),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
+    return VxSurface(
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: widget.color.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(widget.icon, size: 17, color: widget.color),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                widget.label,
-                style: AppTypography.labelM.copyWith(
-                  color: c.textPrimary,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 12,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              if (widget.subtitle != null) ...[
-                const SizedBox(height: 1),
-                Text(
-                  widget.subtitle!,
-                  style: AppTypography.labelS.copyWith(
-                    color: c.textTertiary,
-                    fontSize: 10,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
+              VxGlyph(icon, color: color, size: 38),
+              const Spacer(),
+              Icon(Icons.arrow_outward_rounded, size: 18, color: c.ink(0.35)),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-// ── Tab selector ──────────────────────────────────────────────────────────────
-
-class _CoachTabSelector extends StatelessWidget {
-  const _CoachTabSelector({
-    required this.selected,
-    required this.onChanged,
-  });
-  final int selected;
-  final ValueChanged<int> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      height: 40,
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: c.glass,
-        borderRadius: BorderRadius.circular(AppSpacing.pillRadius),
-        border: Border.all(color: c.glassBorder, width: 0.5),
-      ),
-      child: Row(
-        children: [
-          _Tab(
-            label: 'Insights',
-            icon: Icons.auto_awesome_rounded,
-            active: selected == 0,
-            onTap: () => onChanged(0),
+          const SizedBox(height: AppSpacing.lg),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.headingS.copyWith(color: c.textPrimary),
           ),
-          _Tab(
-            label: 'Tu mes',
-            icon: Icons.bar_chart_rounded,
-            active: selected == 1,
-            onTap: () => onChanged(1),
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.bodyS.copyWith(color: c.textTertiary),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _Tab extends StatelessWidget {
-  const _Tab({
-    required this.label,
-    required this.icon,
-    required this.active,
-    required this.onTap,
-  });
-  final String label;
-  final IconData icon;
-  final bool active;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Expanded(
-      child: GestureDetector(
-        onTap: () {
-          Haptics.selectionClick();
-          onTap();
-        },
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          height: double.infinity,
-          decoration: BoxDecoration(
-            color: active ? c.card : Colors.transparent,
-            borderRadius:
-                BorderRadius.circular(AppSpacing.pillRadius),
-            border: active
-                ? Border.all(color: c.glassBorder, width: 0.5)
-                : null,
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 13,
-                color: active
-                    ? AppColors.petroleum
-                    : c.textTertiary,
-              ),
-              const SizedBox(width: 5),
-              Text(
-                label,
-                style: AppTypography.labelM.copyWith(
-                  color: active ? c.textPrimary : c.textTertiary,
-                  fontWeight: active
-                      ? FontWeight.w700
-                      : FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -827,26 +604,29 @@ class _Tab extends StatelessWidget {
 // ── Insights tab ──────────────────────────────────────────────────────────────
 
 class _InsightsSection extends ConsumerWidget {
-  const _InsightsSection({super.key});
+  const _InsightsSection();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final insights = ref.watch(coachInsightsProvider);
-
-    if (insights.isEmpty) {
-      return _EmptyState(
-        icon: Icons.auto_awesome_rounded,
-        title: 'Sin insights aún',
-        body: 'Registra transacciones y Vexa Coach analizará tus patrones.',
-      );
-    }
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: insights.map((insight) => Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-            child: _InsightCard(insight: insight),
-          )).toList(),
+      children: [
+        const VxSectionHeader(title: 'Lo importante hoy'),
+        const SizedBox(height: AppSpacing.md),
+        if (insights.isEmpty)
+          const _EmptyState(
+            icon: Icons.auto_awesome_rounded,
+            title: 'Sin insights aún',
+            body: 'Registra movimientos y el Coach analizará tus patrones.',
+          )
+        else
+          for (final insight in insights)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+              child: _InsightCard(insight: insight),
+            ),
+      ],
     );
   }
 }
@@ -858,48 +638,31 @@ class _InsightCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final bgColor = switch (insight.type) {
-      InsightType.positive => AppColors.positive.withValues(alpha: 0.05),
-      InsightType.warning => AppColors.warning.withValues(alpha: 0.05),
-      InsightType.neutral => c.glassMedium,
-    };
-    final borderColor = switch (insight.type) {
-      InsightType.positive => AppColors.positive.withValues(alpha: 0.15),
-      InsightType.warning => AppColors.warning.withValues(alpha: 0.15),
-      InsightType.neutral => c.glassBorder,
-    };
-
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-        border: Border.all(color: borderColor, width: 0.5),
-      ),
+    return VxSurface(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: insight.color.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(insight.icon, size: 16, color: insight.color),
-          ),
+          VxGlyph(insight.icon, color: insight.color, size: 38),
           const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(insight.title,
-                    style: AppTypography.labelL.copyWith(
-                        color: c.textPrimary, fontWeight: FontWeight.w600)),
+                Text(
+                  insight.title,
+                  style: AppTypography.labelL.copyWith(
+                    color: c.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 const SizedBox(height: 4),
-                Text(insight.body,
-                    style: AppTypography.labelM
-                        .copyWith(color: c.textSecondary, height: 1.5)),
+                Text(
+                  insight.body,
+                  style: AppTypography.bodyS.copyWith(
+                    color: c.textSecondary,
+                    height: 1.5,
+                  ),
+                ),
               ],
             ),
           ),
@@ -912,7 +675,7 @@ class _InsightCard extends StatelessWidget {
 // ── "Tu mes" tab ──────────────────────────────────────────────────────────────
 
 class _MonthAnalysis extends ConsumerWidget {
-  const _MonthAnalysis({super.key});
+  const _MonthAnalysis();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -959,25 +722,30 @@ class _MonthSectionHeader extends ConsumerWidget {
     return Row(
       children: [
         Expanded(
-          child: Text('Tu mes en detalle',
-              style: AppTypography.headingS.copyWith(
-                  color: c.textPrimary,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.4)),
+          child: Text(
+            'Tu mes en detalle',
+            style: AppTypography.headingM.copyWith(color: c.textPrimary),
+          ),
         ),
         GestureDetector(
           onTap: () {
             Haptics.selectionClick();
-            ref.read(selectedAnalysisMonthProvider.notifier).state =
-                DateTime(selected.year, selected.month - 1);
+            ref.read(selectedAnalysisMonthProvider.notifier).state = DateTime(
+              selected.year,
+              selected.month - 1,
+            );
           },
-          child: Icon(Icons.chevron_left_rounded,
-              size: 20, color: c.textSecondary),
+          child: Icon(
+            Icons.chevron_left_rounded,
+            size: 20,
+            color: c.textSecondary,
+          ),
         ),
         const SizedBox(width: 4),
-        Text(capitalized,
-            style:
-                AppTypography.labelM.copyWith(color: c.textTertiary)),
+        Text(
+          capitalized,
+          style: AppTypography.labelM.copyWith(color: c.textTertiary),
+        ),
         const SizedBox(width: 4),
         GestureDetector(
           onTap: isCurrentMonth
@@ -987,11 +755,13 @@ class _MonthSectionHeader extends ConsumerWidget {
                   ref.read(selectedAnalysisMonthProvider.notifier).state =
                       DateTime(selected.year, selected.month + 1);
                 },
-          child: Icon(Icons.chevron_right_rounded,
-              size: 20,
-              color: isCurrentMonth
-                  ? c.textTertiary.withValues(alpha: 0.3)
-                  : c.textSecondary),
+          child: Icon(
+            Icons.chevron_right_rounded,
+            size: 20,
+            color: isCurrentMonth
+                ? c.textTertiary.withValues(alpha: 0.3)
+                : c.textSecondary,
+          ),
         ),
       ],
     );
@@ -1005,44 +775,26 @@ class _ProjectionSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    return Container(
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(AppSpacing.cardRadiusL),
-        ),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Drag handle
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.md),
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: c.glassBorderStrong,
-                  borderRadius:
-                      BorderRadius.circular(AppSpacing.pillRadius),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+      child: VxSheetSurface(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const DragHandle(),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  AppSpacing.screenPadding,
+                  AppSpacing.sm,
+                  AppSpacing.screenPadding,
+                  MediaQuery.of(context).padding.bottom + AppSpacing.xl,
                 ),
+                child: const CashflowProjectionSection(),
               ),
             ),
-          ),
-          Flexible(
-            child: SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(
-                AppSpacing.screenPadding,
-                AppSpacing.lg,
-                AppSpacing.screenPadding,
-                MediaQuery.of(context).padding.bottom + AppSpacing.xl,
-              ),
-              child: const CashflowProjectionSection(),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1063,35 +815,27 @@ class _EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Container(
-      width: double.infinity,
+    return VxSurface(
       padding: const EdgeInsets.all(AppSpacing.xxl),
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-        border: Border.all(color: c.glassBorder, width: 0.5),
-      ),
       child: Column(
         children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: AppColors.emeraldSurface,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Icon(icon, size: 22, color: AppColors.emerald),
-          ),
+          VxGlyph(icon, color: AppColors.accent, size: 48),
           const SizedBox(height: AppSpacing.md),
-          Text(title,
-              style: AppTypography.labelL.copyWith(
-                  color: c.textPrimary, fontWeight: FontWeight.w700)),
+          Text(
+            title,
+            style: AppTypography.labelL.copyWith(
+              color: c.textPrimary,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
           const SizedBox(height: 6),
           Text(
             body,
             textAlign: TextAlign.center,
-            style: AppTypography.labelM
-                .copyWith(color: c.textSecondary, height: 1.5),
+            style: AppTypography.bodyS.copyWith(
+              color: c.textSecondary,
+              height: 1.5,
+            ),
           ),
         ],
       ),

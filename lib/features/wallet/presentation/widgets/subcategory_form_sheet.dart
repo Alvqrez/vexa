@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:vexa_finance/shared/design_system/vx_dialogs.dart';
 import 'package:vexa_finance/core/utils/haptics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -11,8 +12,10 @@ import '../../../../shared/widgets/icon_picker_sheet.dart';
 import '../../domain/models/subcategory.dart';
 import '../../domain/models/wallet_category.dart';
 import '../providers/subcategories_provider.dart';
+import '../../../../shared/design_system/vx_components.dart';
+import '../../../../shared/design_system/vx_forms.dart';
 
-const _kSubColorOptions = [
+final _kSubColorOptions = [
   AppColors.catFood,
   AppColors.catTransport,
   AppColors.catShopping,
@@ -23,8 +26,8 @@ const _kSubColorOptions = [
   AppColors.negative,
   AppColors.warning,
   Color(0xFFE91E63),
-  Color(0xFF9C27B0),
-  Color(0xFF3F51B5),
+  Color(0xFF00897B),
+  Color(0xFF8D6E63),
 ];
 
 /// Formulario para crear o editar una subcategoría.
@@ -127,8 +130,10 @@ class _SubcategoryFormSheetState extends ConsumerState<SubcategoryFormSheet> {
     final name = _nameCtrl.text.trim();
     if (name.isEmpty) {
       Haptics.heavyImpact();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Escribe un nombre para la subcategoría')),
+      await showVxCannot(
+        context,
+        title: 'Falta el nombre',
+        message: 'Escribe un nombre para la subcategoría.',
       );
       return;
     }
@@ -166,266 +171,93 @@ class _SubcategoryFormSheetState extends ConsumerState<SubcategoryFormSheet> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final bottom = MediaQuery.of(context).viewInsets.bottom;
     final isEdit = widget.existing != null;
     final cat = widget.category;
+    final own = _color;
+    final colors = [
+      if (own != null &&
+          !_kSubColorOptions.any((x) => x.toARGB32() == own.toARGB32()))
+        own,
+      ..._kSubColorOptions,
+    ];
 
-    return Container(
-      padding: EdgeInsets.fromLTRB(
-        AppSpacing.xxl,
-        AppSpacing.md,
-        AppSpacing.xxl,
-        AppSpacing.lg + bottom + MediaQuery.of(context).padding.bottom,
-      ),
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(AppSpacing.cardRadiusL),
-        ),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Center(
-            child: Container(
-              width: 36,
-              height: 4,
-              margin: const EdgeInsets.only(bottom: AppSpacing.lg),
-              decoration: BoxDecoration(
-                color: c.textTertiary.withValues(alpha: 0.4),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
-
-          // Título con contexto de categoría padre
-          Row(
-            children: [
-              Container(
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(
-                  color: cat.surface,
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                child: Icon(cat.icon, size: 14, color: cat.color),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Text(
-                  isEdit
-                      ? 'Editar subcategoría'
-                      : 'Nueva subcategoría · ${cat.name}',
-                  style: AppTypography.headingS.copyWith(color: c.textPrimary),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.lg),
-
-          // Icono + nombre
-          Row(
-            children: [
-              GestureDetector(
-                onTap: _showIconPicker,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    color: _effectiveColor.withValues(alpha: 0.18),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: _effectiveColor.withValues(alpha: 0.35),
-                      width: 1.5,
-                    ),
-                  ),
-                  child: Icon(_icon, color: _effectiveColor, size: 22),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.04),
-                    borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.08),
-                      width: 0.5,
-                    ),
-                  ),
-                  child: TextField(
-                    controller: _nameCtrl,
-                    autofocus: !isEdit,
-                    textCapitalization: TextCapitalization.sentences,
-                    style: AppTypography.bodyM.copyWith(color: c.textPrimary),
-                    decoration: InputDecoration(
-                      hintText: 'ej. Café, Gasolina, Cine…',
-                      hintStyle: AppTypography.bodyM.copyWith(
-                        color: c.textTertiary,
-                      ),
-                      border: InputBorder.none,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.lg,
-                        vertical: AppSpacing.md,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-
-          // Color (opcional): primero "auto" que hereda el del padre
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: [
-              // Heredar color del padre
-              GestureDetector(
-                onTap: () {
-                  Haptics.selectionClick();
-                  setState(() => _color = null);
-                },
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: cat.color.withValues(alpha: 0.25),
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: _color == null ? Colors.white : cat.color,
-                      width: _color == null ? 2.5 : 1,
-                    ),
-                  ),
-                  child: Icon(
-                    Icons.auto_awesome_rounded,
-                    size: 14,
-                    color: cat.color,
-                  ),
-                ),
-              ),
-              ..._kSubColorOptions.map((col) {
-                final isSel = _color?.toARGB32() == col.toARGB32();
-                return GestureDetector(
-                  onTap: () {
-                    Haptics.selectionClick();
-                    setState(() => _color = col);
-                  },
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: col,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: isSel ? Colors.white : Colors.transparent,
-                        width: 2.5,
-                      ),
-                    ),
-                    child: isSel
-                        ? const Icon(
-                            Icons.check_rounded,
-                            size: 16,
-                            color: Colors.white,
-                          )
-                        : null,
-                  ),
-                );
-              }),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-
-          // Vista previa
-          Container(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.03),
-              borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.06),
-                width: 0.5,
-              ),
-            ),
-            child: Row(
+    return VxFormSheet(
+      title: isEdit ? 'Editar subcategoría' : 'Nueva subcategoría',
+      subtitle: cat.name,
+      primaryLabel: isEdit ? 'Guardar cambios' : 'Crear subcategoría',
+      onPrimary: _submit,
+      children: [
+        Center(
+          child: VxPressable(
+            semanticLabel: 'Cambiar ícono',
+            onTap: _showIconPicker,
+            child: Stack(
+              clipBehavior: Clip.none,
               children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: _effectiveColor.withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  child: Icon(_icon, size: 16, color: _effectiveColor),
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Text(
-                    _nameCtrl.text.isEmpty ? 'Subcategoría' : _nameCtrl.text,
-                    style: AppTypography.labelL.copyWith(color: c.textPrimary),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: cat.surface,
-                    borderRadius: BorderRadius.circular(AppSpacing.pillRadius),
-                  ),
-                  child: Text(
-                    cat.name,
-                    style: AppTypography.eyebrow.copyWith(color: cat.color),
+                VxGlyph(_icon, color: _effectiveColor, size: 72),
+                Positioned(
+                  right: -4,
+                  bottom: -4,
+                  child: VxGlass(
+                    role: VxGlassRole.control,
+                    shape: BoxShape.circle,
+                    shadow: false,
+                    child: SizedBox.square(
+                      dimension: 28,
+                      child: Icon(
+                        Icons.edit_rounded,
+                        size: 14,
+                        color: c.textPrimary,
+                      ),
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: AppSpacing.lg),
-
-          // Guardar
-          SizedBox(
-            width: double.infinity,
-            child: GestureDetector(
-              onTap: _submit,
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [AppColors.emerald, AppColors.emeraldDim],
-                  ),
-                  borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.emerald.withValues(alpha: 0.3),
-                      blurRadius: 20,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
-                ),
-                child: Text(
-                  isEdit ? 'Guardar cambios' : 'Crear subcategoría',
-                  style: AppTypography.labelL.copyWith(
-                    color: AppColors.textInverse,
-                    fontWeight: FontWeight.w700,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-              ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          _nameCtrl.text.isEmpty ? 'Subcategoría' : _nameCtrl.text,
+          textAlign: TextAlign.center,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppTypography.headingM.copyWith(color: c.textPrimary),
+        ),
+        VxFormSection(
+          children: [
+            VxFormTextRow(
+              label: 'Nombre',
+              controller: _nameCtrl,
+              hint: 'ej. Café, Gasolina, Cine…',
+              autofocus: !isEdit,
             ),
-          ),
-        ],
-      ),
+          ],
+        ),
+        VxFormSection(
+          title: 'Color',
+          children: [
+            VxSettingsRow(
+              icon: Icons.auto_awesome_rounded,
+              color: cat.color,
+              label: 'Igual que ${cat.name}',
+              trailing: _color == null
+                  ? Icon(
+                      Icons.check_rounded,
+                      size: 20,
+                      color: AppColors.accent,
+                    )
+                  : const SizedBox(width: 20),
+              onTap: () => setState(() => _color = null),
+            ),
+            VxColorChoices(
+              colors: colors,
+              selected: _color ?? const Color(0x00000000),
+              onChanged: (col) => setState(() => _color = col),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

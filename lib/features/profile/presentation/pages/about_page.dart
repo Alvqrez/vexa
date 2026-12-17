@@ -1,3 +1,4 @@
+import 'package:vexa_finance/shared/design_system/vx_components.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:vexa_finance/core/providers/settings_provider.dart';
@@ -68,19 +69,22 @@ class _AboutPageState extends ConsumerState<AboutPage>
     final remaining = 10 - _logoTapCount;
     if (remaining > 0 && remaining <= 3) {
       Haptics.selectionClick();
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(
-          '$remaining tap${remaining == 1 ? '' : 's'} para activar modo demo',
-          style: AppTypography.labelM
-              .copyWith(color: context.colors.textPrimary),
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '$remaining tap${remaining == 1 ? '' : 's'} para activar modo demo',
+            style: AppTypography.labelM.copyWith(
+              color: context.colors.textPrimary,
+            ),
+          ),
+          backgroundColor: context.colors.card,
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 1),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
+          ),
         ),
-        backgroundColor: context.colors.card,
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 1),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-        ),
-      ));
+      );
     }
     if (_logoTapCount >= 10) {
       _logoTapCount = 0;
@@ -98,8 +102,10 @@ class _AboutPageState extends ConsumerState<AboutPage>
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppSpacing.cardRadiusL),
         ),
-        title: Text('Modo demo',
-            style: AppTypography.headingS.copyWith(color: c.textPrimary)),
+        title: Text(
+          'Modo demo',
+          style: AppTypography.headingS.copyWith(color: c.textPrimary),
+        ),
         content: Text(
           'Se cargarán datos de ejemplo y se reemplazarán los datos actuales. '
           'Esta acción no se puede deshacer.\n\n'
@@ -109,15 +115,17 @@ class _AboutPageState extends ConsumerState<AboutPage>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: Text('Cancelar',
-                style: AppTypography.labelM
-                    .copyWith(color: c.textTertiary)),
+            child: Text(
+              'Cancelar',
+              style: AppTypography.labelM.copyWith(color: c.textTertiary),
+            ),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text('Cargar demo',
-                style: AppTypography.labelM
-                    .copyWith(color: AppColors.warning)),
+            child: Text(
+              'Cargar demo',
+              style: AppTypography.labelM.copyWith(color: AppColors.warning),
+            ),
           ),
         ],
       ),
@@ -131,16 +139,21 @@ class _AboutPageState extends ConsumerState<AboutPage>
       await ref.read(budgetProvider.notifier).seed();
       await ref.read(loansProvider.notifier).seed();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('Datos de demo cargados',
-              style: AppTypography.labelM
-                  .copyWith(color: context.colors.textPrimary)),
-          backgroundColor: context.colors.card,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Datos de demo cargados',
+              style: AppTypography.labelM.copyWith(
+                color: context.colors.textPrimary,
+              ),
+            ),
+            backgroundColor: context.colors.card,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
+            ),
           ),
-        ));
+        );
       }
     }
   }
@@ -180,8 +193,10 @@ class _AboutPageState extends ConsumerState<AboutPage>
                                   width: 80,
                                   height: 80,
                                   decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(24),
-                                    gradient: const LinearGradient(
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadii.xl,
+                                    ),
+                                    gradient: LinearGradient(
                                       begin: Alignment.topLeft,
                                       end: Alignment.bottomRight,
                                       colors: [
@@ -236,17 +251,7 @@ class _AboutPageState extends ConsumerState<AboutPage>
                       _reveal(
                         2,
                         4,
-                        Container(
-                          decoration: BoxDecoration(
-                            color: c.card,
-                            borderRadius: BorderRadius.circular(
-                              AppSpacing.cardRadius,
-                            ),
-                            border: Border.all(
-                              color: c.glassBorder,
-                              width: 0.5,
-                            ),
-                          ),
+                        VxGlass(
                           child: Column(
                             children: [
                               _InfoRow(
@@ -279,17 +284,7 @@ class _AboutPageState extends ConsumerState<AboutPage>
                       _reveal(
                         3,
                         4,
-                        Container(
-                          decoration: BoxDecoration(
-                            color: c.card,
-                            borderRadius: BorderRadius.circular(
-                              AppSpacing.cardRadius,
-                            ),
-                            border: Border.all(
-                              color: c.glassBorder,
-                              width: 0.5,
-                            ),
-                          ),
+                        VxGlass(
                           child: Column(
                             children: [
                               _LinkRow(
@@ -353,40 +348,8 @@ class _InfoRow extends StatelessWidget {
   final String value;
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.lg,
-        vertical: AppSpacing.md,
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, size: 16, color: color),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Text(
-              title,
-              style: AppTypography.labelL.copyWith(
-                color: context.colors.textPrimary,
-              ),
-            ),
-          ),
-          Text(
-            value,
-            style: AppTypography.labelM.copyWith(color: context.colors.textTertiary),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      VxSettingsRow(icon: icon, color: color, label: title, value: value);
 }
 
 class _LinkRow extends StatelessWidget {
@@ -400,55 +363,14 @@ class _LinkRow extends StatelessWidget {
   final String title;
 
   @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () {},
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.lg,
-          vertical: AppSpacing.md,
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(icon, size: 16, color: color),
-            ),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Text(
-                title,
-                style: AppTypography.labelL.copyWith(
-                  color: context.colors.textPrimary,
-                ),
-              ),
-            ),
-            Icon(
-              Icons.chevron_right_rounded,
-              size: 18,
-              color: context.colors.textTertiary,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      VxSettingsRow(icon: icon, color: color, label: title, onTap: () {});
 }
 
 class _Divider extends StatelessWidget {
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-      child: Divider(height: 1, thickness: 0.5, color: context.colors.glassBorder),
-    );
-  }
+  Widget build(BuildContext context) =>
+      const VxRowDivider(indent: AppSpacing.lg + 32 + AppSpacing.md);
 }
 
 // ── Shared ────────────────────────────────────────────────────────────────────
@@ -458,62 +380,13 @@ class _SubPageHeader extends StatelessWidget {
   final String title;
 
   @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        GestureDetector(
-          onTap: () => Navigator.of(context).pop(),
-          child: Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: context.colors.glass,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: context.colors.glassBorder, width: 0.5),
-            ),
-            child: Icon(
-              Icons.arrow_back_ios_rounded,
-              size: 16,
-              color: context.colors.textSecondary,
-            ),
-          ),
-        ),
-        const SizedBox(width: AppSpacing.md),
-        Text(
-          title,
-          style: AppTypography.headingS.copyWith(color: context.colors.textPrimary),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) =>
+      VxPageHeader(title: title, padding: EdgeInsets.zero);
 }
 
 class _ProfileSubBg extends StatelessWidget {
+  const _ProfileSubBg();
+
   @override
-  Widget build(BuildContext context) {
-    return Positioned.fill(
-      child: Stack(
-        children: [
-          Container(color: context.colors.background),
-          Positioned(
-            top: -100,
-            right: -80,
-            child: Container(
-              width: 300,
-              height: 300,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    AppColors.petroleum.withValues(alpha: 0.12),
-                    Colors.transparent,
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => const VxPageBackground();
 }

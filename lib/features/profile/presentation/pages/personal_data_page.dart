@@ -1,3 +1,4 @@
+import 'package:vexa_finance/shared/design_system/vx_components.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:vexa_finance/core/utils/haptics.dart';
@@ -97,15 +98,17 @@ class _PersonalDataPageState extends ConsumerState<PersonalDataPage>
     final end = (start + 0.6).clamp(0.0, 1.0);
     return FadeTransition(
       opacity: CurvedAnimation(
-          parent: _stagger,
-          curve: Interval(start, end, curve: AppCurves.gentle)),
+        parent: _stagger,
+        curve: Interval(start, end, curve: AppCurves.gentle),
+      ),
       child: SlideTransition(
-        position: Tween<Offset>(
-          begin: const Offset(0, 0.10),
-          end: Offset.zero,
-        ).animate(CurvedAnimation(
-            parent: _stagger,
-            curve: Interval(start, end, curve: AppCurves.spring))),
+        position: Tween<Offset>(begin: const Offset(0, 0.10), end: Offset.zero)
+            .animate(
+              CurvedAnimation(
+                parent: _stagger,
+                curve: Interval(start, end, curve: AppCurves.spring),
+              ),
+            ),
         child: child,
       ),
     );
@@ -140,12 +143,14 @@ class _PersonalDataPageState extends ConsumerState<PersonalDataPage>
 
   Future<void> _toggleEdit() async {
     if (_editing) {
-      await ref.read(userProfileProvider.notifier).update(
-        name: _nameController.text.trim(),
-        email: _emailController.text.trim(),
-        phone: _phoneController.text.trim(),
-        birthdate: _birthdateController.text.trim(),
-      );
+      await ref
+          .read(userProfileProvider.notifier)
+          .update(
+            name: _nameController.text.trim(),
+            email: _emailController.text.trim(),
+            phone: _phoneController.text.trim(),
+            birthdate: _birthdateController.text.trim(),
+          );
       Haptics.lightImpact();
     } else {
       Haptics.selectionClick();
@@ -172,112 +177,120 @@ class _PersonalDataPageState extends ConsumerState<PersonalDataPage>
               slivers: [
                 SliverPadding(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.screenPadding),
+                    horizontal: AppSpacing.screenPadding,
+                  ),
                   sliver: SliverList(
                     delegate: SliverChildListDelegate([
                       const SizedBox(height: AppSpacing.lg),
-                      _reveal(0, _SubPageHeader(
-                        title: 'Datos personales',
-                        trailing: GestureDetector(
-                          onTap: _toggleEdit,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 7),
-                            decoration: BoxDecoration(
-                              color: _editing
-                                  ? AppColors.emeraldSurface
-                                  : c.glass,
-                              borderRadius:
-                                  BorderRadius.circular(AppSpacing.pillRadius),
-                              border: Border.all(
-                                color: _editing
-                                    ? AppColors.emeraldGlow
-                                    : c.glassBorder,
-                                width: 0.5,
-                              ),
-                            ),
-                            child: Text(
-                              _editing ? 'Guardar' : 'Editar',
-                              style: AppTypography.labelM.copyWith(
-                                color: _editing
-                                    ? AppColors.emerald
-                                    : c.textSecondary,
-                              ),
-                            ),
-                          ),
-                        ),
-                      )),
-                      const SizedBox(height: AppSpacing.xxl),
-
-                      // Avatar
-                      _reveal(1, Center(
-                        child: GestureDetector(
-                          onTap: _pickPhoto,
-                          child: Stack(
-                            children: [
-                              _ProfileAvatar(
-                                profile: ref.watch(userProfileProvider),
-                                size: 80,
-                                radius: 24,
-                              ),
-                              Positioned(
-                                bottom: 0,
-                                right: 0,
-                                child: Container(
-                                  width: 26,
-                                  height: 26,
-                                  decoration: BoxDecoration(
-                                    color: AppColors.petroleum,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: c.background,
-                                      width: 2,
-                                    ),
-                                  ),
-                                  child: Icon(
-                                    Icons.camera_alt_rounded,
-                                    size: 13,
+                      _reveal(
+                        0,
+                        _SubPageHeader(
+                          title: 'Datos personales',
+                          trailing: VxPressable(
+                            onTap: _toggleEdit,
+                            scale: 0.94,
+                            semanticLabel: _editing ? 'Guardar' : 'Editar',
+                            child: VxGlass(
+                              role: VxGlassRole.control,
+                              radius: AppRadii.pill,
+                              shadow: false,
+                              tint: _editing
+                                  ? AppColors.accent.withValues(alpha: 0.30)
+                                  : null,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 9,
+                                ),
+                                child: Text(
+                                  _editing ? 'Guardar' : 'Editar',
+                                  style: AppTypography.labelM.copyWith(
                                     color: c.textPrimary,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                               ),
-                            ],
+                            ),
                           ),
                         ),
-                      )),
+                      ),
+                      const SizedBox(height: AppSpacing.xxl),
+
+                      // Avatar
+                      _reveal(
+                        1,
+                        Center(
+                          child: GestureDetector(
+                            onTap: _pickPhoto,
+                            child: Stack(
+                              children: [
+                                _ProfileAvatar(
+                                  profile: ref.watch(userProfileProvider),
+                                  size: 80,
+                                  radius: 24,
+                                ),
+                                Positioned(
+                                  bottom: 0,
+                                  right: 0,
+                                  child: Container(
+                                    width: 26,
+                                    height: 26,
+                                    decoration: BoxDecoration(
+                                      color: AppColors.petroleum,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: c.background,
+                                        width: 2,
+                                      ),
+                                    ),
+                                    child: Icon(
+                                      Icons.camera_alt_rounded,
+                                      size: 13,
+                                      color: c.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
                       const SizedBox(height: AppSpacing.xxl),
 
                       // Fields
-                      _reveal(2, _FieldsCard(
-                        editing: _editing,
-                        fields: [
-                          _FieldData(
-                            label: 'Nombre completo',
-                            controller: _nameController,
-                            icon: Icons.person_outline_rounded,
-                            keyboardType: TextInputType.name,
-                          ),
-                          _FieldData(
-                            label: 'Correo electrónico',
-                            controller: _emailController,
-                            icon: Icons.email_outlined,
-                            keyboardType: TextInputType.emailAddress,
-                          ),
-                          _FieldData(
-                            label: 'Teléfono',
-                            controller: _phoneController,
-                            icon: Icons.phone_outlined,
-                            keyboardType: TextInputType.phone,
-                          ),
-                          _FieldData(
-                            label: 'Fecha de nacimiento',
-                            controller: _birthdateController,
-                            icon: Icons.cake_outlined,
-                            keyboardType: TextInputType.none,
-                            onTap: _pickDate,
-                          ),
-                        ],
-                      )),
+                      _reveal(
+                        2,
+                        _FieldsCard(
+                          editing: _editing,
+                          fields: [
+                            _FieldData(
+                              label: 'Nombre completo',
+                              controller: _nameController,
+                              icon: Icons.person_outline_rounded,
+                              keyboardType: TextInputType.name,
+                            ),
+                            _FieldData(
+                              label: 'Correo electrónico',
+                              controller: _emailController,
+                              icon: Icons.email_outlined,
+                              keyboardType: TextInputType.emailAddress,
+                            ),
+                            _FieldData(
+                              label: 'Teléfono',
+                              controller: _phoneController,
+                              icon: Icons.phone_outlined,
+                              keyboardType: TextInputType.phone,
+                            ),
+                            _FieldData(
+                              label: 'Fecha de nacimiento',
+                              controller: _birthdateController,
+                              icon: Icons.cake_outlined,
+                              keyboardType: TextInputType.none,
+                              onTap: _pickDate,
+                            ),
+                          ],
+                        ),
+                      ),
                       const SizedBox(height: AppSpacing.xxxl),
                     ]),
                   ),
@@ -315,33 +328,14 @@ class _FieldsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 280),
-      curve: Curves.easeOut,
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-        border: Border.all(
-          color: editing
-              ? AppColors.emeraldGlow.withValues(alpha: 0.45)
-              : c.glassBorder,
-          width: editing ? 1.0 : 0.5,
-        ),
-      ),
+    return VxGlass(
+      tint: editing ? AppColors.accent.withValues(alpha: 0.06) : null,
       child: Column(
         children: [
           for (int i = 0; i < fields.length; i++) ...[
             _FormField(data: fields[i], editing: editing),
             if (i < fields.length - 1)
-              Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                child: Divider(
-                    height: 1,
-                    thickness: 0.5,
-                    color: c.glassBorder),
-              ),
+              const VxRowDivider(indent: AppSpacing.lg + 34 + AppSpacing.md),
           ],
         ],
       ),
@@ -359,21 +353,15 @@ class _FormField extends StatelessWidget {
     final c = context.colors;
     return Padding(
       padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.lg, vertical: AppSpacing.md),
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.md,
+      ),
       child: Row(
         children: [
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 280),
-            curve: Curves.easeOut,
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: editing ? AppColors.emeraldSurface : c.glass,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(data.icon,
-                size: 16,
-                color: editing ? AppColors.emerald : c.textSecondary),
+          VxGlyph(
+            data.icon,
+            color: editing ? AppColors.accent : c.textSecondary,
+            size: 34,
           ),
           const SizedBox(width: AppSpacing.md),
           Expanded(
@@ -382,8 +370,7 @@ class _FormField extends StatelessWidget {
               children: [
                 Text(
                   data.label,
-                  style: AppTypography.labelS.copyWith(
-                      color: c.textTertiary),
+                  style: AppTypography.labelS.copyWith(color: c.textTertiary),
                 ),
                 const SizedBox(height: 4),
                 editing
@@ -392,8 +379,9 @@ class _FormField extends StatelessWidget {
                         keyboardType: data.keyboardType,
                         readOnly: data.onTap != null,
                         onTap: data.onTap,
-                        style: AppTypography.bodyM
-                            .copyWith(color: c.textPrimary),
+                        style: AppTypography.bodyM.copyWith(
+                          color: c.textPrimary,
+                        ),
                         decoration: const InputDecoration(
                           isDense: true,
                           contentPadding: EdgeInsets.zero,
@@ -402,8 +390,9 @@ class _FormField extends StatelessWidget {
                       )
                     : Text(
                         data.controller.text,
-                        style: AppTypography.bodyM
-                            .copyWith(color: c.textPrimary),
+                        style: AppTypography.bodyM.copyWith(
+                          color: c.textPrimary,
+                        ),
                       ),
               ],
             ),
@@ -422,67 +411,15 @@ class _SubPageHeader extends StatelessWidget {
   final Widget? trailing;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Row(
-      children: [
-        GestureDetector(
-          onTap: () => Navigator.of(context).pop(),
-          child: Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: c.glass,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: c.glassBorder, width: 0.5),
-            ),
-            child: Icon(Icons.arrow_back_ios_rounded,
-                size: 16, color: c.textSecondary),
-          ),
-        ),
-        const SizedBox(width: AppSpacing.md),
-        Expanded(
-          child: Text(
-            title,
-            style: AppTypography.headingS.copyWith(
-                color: c.textPrimary),
-          ),
-        ),
-        if (trailing != null) trailing!,
-      ],
-    );
-  }
+  Widget build(BuildContext context) =>
+      VxPageHeader(title: title, trailing: trailing, padding: EdgeInsets.zero);
 }
 
 class _ProfileSubBg extends StatelessWidget {
+  const _ProfileSubBg();
+
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Positioned.fill(
-      child: Stack(
-        children: [
-          Container(color: c.background),
-          Positioned(
-            top: -100,
-            right: -80,
-            child: Container(
-              width: 300,
-              height: 300,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    AppColors.petroleum.withValues(alpha: 0.12),
-                    Colors.transparent,
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => const VxPageBackground();
 }
 
 // ── Reusable profile avatar (photo or gradient+initial) ───────────────────────
@@ -513,7 +450,7 @@ class _ProfileAvatar extends StatelessWidget {
         child: hasPhoto
             ? Image.file(file, fit: BoxFit.cover)
             : Container(
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
@@ -548,10 +485,15 @@ class _SourceSheet extends StatelessWidget {
       decoration: BoxDecoration(
         color: c.card,
         borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(AppSpacing.cardRadiusL)),
+          top: Radius.circular(AppSpacing.cardRadiusL),
+        ),
       ),
       padding: const EdgeInsets.fromLTRB(
-          AppSpacing.xxl, AppSpacing.md, AppSpacing.xxl, AppSpacing.xxxl),
+        AppSpacing.xxl,
+        AppSpacing.md,
+        AppSpacing.xxl,
+        AppSpacing.xxxl,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -564,8 +506,10 @@ class _SourceSheet extends StatelessWidget {
               borderRadius: BorderRadius.circular(2),
             ),
           ),
-          Text('Foto de perfil',
-              style: AppTypography.headingS.copyWith(color: c.textPrimary)),
+          Text(
+            'Foto de perfil',
+            style: AppTypography.headingS.copyWith(color: c.textPrimary),
+          ),
           const SizedBox(height: AppSpacing.xl),
           _SourceOption(
             icon: Icons.photo_library_outlined,
@@ -604,7 +548,9 @@ class _SourceOption extends StatelessWidget {
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg, vertical: AppSpacing.lg),
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.lg,
+        ),
         decoration: BoxDecoration(
           color: c.glass,
           borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
@@ -612,23 +558,15 @@ class _SourceOption extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: AppColors.emeraldSurface,
-                borderRadius: BorderRadius.circular(11),
-              ),
-              child: Icon(icon, size: 18, color: AppColors.emerald),
-            ),
+            VxGlyph(icon, color: AppColors.emerald, size: 38),
             const SizedBox(width: AppSpacing.lg),
-            Text(label,
-                style: AppTypography.labelL
-                    .copyWith(color: c.textPrimary)),
+            Text(
+              label,
+              style: AppTypography.labelL.copyWith(color: c.textPrimary),
+            ),
           ],
         ),
       ),
     );
   }
 }
-

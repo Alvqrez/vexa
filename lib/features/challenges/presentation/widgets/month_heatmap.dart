@@ -23,13 +23,13 @@ class MonthHeatmap extends StatefulWidget {
   const MonthHeatmap({
     super.key,
     required this.dayBuilder,
-    this.accentColor = AppColors.emerald,
+    this.accentColor,
     this.firstMonth,
   });
 
   /// Devuelve el estado de cada día del mes visible.
   final HeatmapDay Function(DateTime day) dayBuilder;
-  final Color accentColor;
+  final Color? accentColor;
 
   /// Límite inferior de navegación (por defecto 12 meses atrás).
   final DateTime? firstMonth;
@@ -42,8 +42,18 @@ class _MonthHeatmapState extends State<MonthHeatmap> {
   late DateTime _month;
 
   static const _monthNames = [
-    'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-    'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
+    'Enero',
+    'Febrero',
+    'Marzo',
+    'Abril',
+    'Mayo',
+    'Junio',
+    'Julio',
+    'Agosto',
+    'Septiembre',
+    'Octubre',
+    'Noviembre',
+    'Diciembre',
   ];
   static const _dayLabels = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 
@@ -110,72 +120,76 @@ class _MonthHeatmapState extends State<MonthHeatmap> {
         const SizedBox(height: AppSpacing.md),
 
         // ── Cuadrícula ─────────────────────────────────────────────────
-        LayoutBuilder(builder: (context, constraints) {
-          const labelW = 18.0;
-          const gap = 4.0;
-          final cell =
-              ((constraints.maxWidth - labelW - gap * weeks) / weeks)
-                  .clamp(10.0, 30.0);
+        LayoutBuilder(
+          builder: (context, constraints) {
+            const labelW = 18.0;
+            const gap = 4.0;
+            final cell = ((constraints.maxWidth - labelW - gap * weeks) / weeks)
+                .clamp(10.0, 30.0);
 
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Etiquetas de día
-              Column(
-                children: List.generate(7, (i) {
-                  return Container(
-                    width: labelW,
-                    height: cell + gap,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      _dayLabels[i],
-                      style: AppTypography.labelS.copyWith(
-                        color: c.textTertiary,
-                        fontSize: 9,
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Etiquetas de día
+                Column(
+                  children: List.generate(7, (i) {
+                    return Container(
+                      width: labelW,
+                      height: cell + gap,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        _dayLabels[i],
+                        style: AppTypography.labelS.copyWith(
+                          color: c.textTertiary,
+                          fontSize: 9,
+                        ),
                       ),
-                    ),
-                  );
-                }),
-              ),
-              // Semanas
-              Expanded(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: List.generate(weeks, (w) {
-                    return Column(
-                      children: List.generate(7, (d) {
-                        final dayNum = w * 7 + d - (firstWeekday - 1) + 1;
-                        if (dayNum < 1 || dayNum > daysInMonth) {
-                          return _Cell(
-                            size: cell,
-                            gap: gap,
-                            color: Colors.transparent,
-                            border: Colors.transparent,
-                          );
-                        }
-                        final date =
-                            DateTime(_month.year, _month.month, dayNum);
-                        final day = widget.dayBuilder(date);
-                        return _buildDayCell(context, day, cell, gap, date);
-                      }),
                     );
                   }),
                 ),
-              ),
-            ],
-          );
-        }),
+                // Semanas
+                Expanded(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: List.generate(weeks, (w) {
+                      return Column(
+                        children: List.generate(7, (d) {
+                          final dayNum = w * 7 + d - (firstWeekday - 1) + 1;
+                          if (dayNum < 1 || dayNum > daysInMonth) {
+                            return _Cell(
+                              size: cell,
+                              gap: gap,
+                              color: Colors.transparent,
+                              border: Colors.transparent,
+                            );
+                          }
+                          final date = DateTime(
+                            _month.year,
+                            _month.month,
+                            dayNum,
+                          );
+                          final day = widget.dayBuilder(date);
+                          return _buildDayCell(context, day, cell, gap, date);
+                        }),
+                      );
+                    }),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
         const SizedBox(height: AppSpacing.md),
 
         // ── Leyenda ────────────────────────────────────────────────────
         Row(
           children: [
-            _LegendDot(
-                color: widget.accentColor, label: 'Completado'),
+            _LegendDot(color: (widget.accentColor ?? AppColors.emerald), label: 'Completado'),
             const SizedBox(width: AppSpacing.md),
             _LegendDot(
-                color: AppColors.negative.withValues(alpha: 0.35),
-                label: 'Omitido'),
+              color: AppColors.negative.withValues(alpha: 0.35),
+              label: 'Omitido',
+            ),
             const SizedBox(width: AppSpacing.md),
             _LegendDot(color: c.glassMedium, label: 'Pendiente'),
           ],
@@ -184,20 +198,25 @@ class _MonthHeatmapState extends State<MonthHeatmap> {
     );
   }
 
-  Widget _buildDayCell(BuildContext context, HeatmapDay day, double cell,
-      double gap, DateTime date) {
+  Widget _buildDayCell(
+    BuildContext context,
+    HeatmapDay day,
+    double cell,
+    double gap,
+    DateTime date,
+  ) {
     final c = context.colors;
     final now = DateTime.now();
-    final isToday = date.year == now.year &&
-        date.month == now.month &&
-        date.day == now.day;
+    final isToday =
+        date.year == now.year && date.month == now.month && date.day == now.day;
 
     Color fill;
     Color border = Colors.transparent;
     switch (day.status) {
       case HeatmapDayStatus.done:
-        fill = widget.accentColor
-            .withValues(alpha: (0.30 + 0.70 * day.intensity).clamp(0.3, 1.0));
+        fill = (widget.accentColor ?? AppColors.emerald).withValues(
+          alpha: (0.30 + 0.70 * day.intensity).clamp(0.3, 1.0),
+        );
       case HeatmapDayStatus.missed:
         fill = AppColors.negative.withValues(alpha: 0.22);
       case HeatmapDayStatus.pending:
@@ -205,7 +224,7 @@ class _MonthHeatmapState extends State<MonthHeatmap> {
       case HeatmapDayStatus.unscheduled:
         fill = c.glass;
     }
-    if (isToday) border = widget.accentColor.withValues(alpha: 0.8);
+    if (isToday) border = (widget.accentColor ?? AppColors.emerald).withValues(alpha: 0.8);
 
     return _Cell(size: cell, gap: gap, color: fill, border: border);
   }
@@ -260,7 +279,7 @@ class _NavChevron extends StatelessWidget {
         height: 30,
         decoration: BoxDecoration(
           color: c.glass,
-          borderRadius: BorderRadius.circular(9),
+          borderRadius: BorderRadius.circular(AppRadii.sm),
           border: Border.all(color: c.glassBorder, width: 0.5),
         ),
         child: Icon(
@@ -295,9 +314,13 @@ class _LegendDot extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 5),
-        Text(label,
-            style: AppTypography.labelS
-                .copyWith(color: c.textTertiary, fontSize: 10)),
+        Text(
+          label,
+          style: AppTypography.labelS.copyWith(
+            color: c.textTertiary,
+            fontSize: 10,
+          ),
+        ),
       ],
     );
   }

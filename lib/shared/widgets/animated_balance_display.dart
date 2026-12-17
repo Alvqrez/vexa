@@ -60,17 +60,15 @@ class _AnimatedBalanceDisplayState extends State<AnimatedBalanceDisplay>
 
   @override
   Widget build(BuildContext context) {
-    final balanceText = '${widget.currency}${widget.balance.toStringAsFixed(2)}';
+    final balanceText =
+        '${widget.currency}${widget.balance.toStringAsFixed(2)}';
 
     return Stack(
       alignment: Alignment.center,
       children: [
         ScaleTransition(
           scale: _scaleAnimation,
-          child: Text(
-            balanceText,
-            style: widget.textStyle,
-          ),
+          child: Text(balanceText, style: widget.textStyle),
         ),
         // Mostrar delta que flota hacia arriba y desaparece
         if (_deltaBounce != null && _deltaBounce != 0)

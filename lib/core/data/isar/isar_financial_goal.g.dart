@@ -32,28 +32,43 @@ const IsarFinancialGoalSchema = CollectionSchema(
       name: r'current',
       type: IsarType.double,
     ),
-    r'deadline': PropertySchema(
+    r'currentCents': PropertySchema(
       id: 3,
+      name: r'currentCents',
+      type: IsarType.long,
+    ),
+    r'deadline': PropertySchema(
+      id: 4,
       name: r'deadline',
       type: IsarType.dateTime,
     ),
     r'goalId': PropertySchema(
-      id: 4,
+      id: 5,
       name: r'goalId',
       type: IsarType.string,
     ),
     r'iconCodePoint': PropertySchema(
-      id: 5,
+      id: 6,
       name: r'iconCodePoint',
       type: IsarType.long,
     ),
+    r'note': PropertySchema(
+      id: 7,
+      name: r'note',
+      type: IsarType.string,
+    ),
     r'target': PropertySchema(
-      id: 6,
+      id: 8,
       name: r'target',
       type: IsarType.double,
     ),
+    r'targetCents': PropertySchema(
+      id: 9,
+      name: r'targetCents',
+      type: IsarType.long,
+    ),
     r'title': PropertySchema(
-      id: 7,
+      id: 10,
       name: r'title',
       type: IsarType.string,
     )
@@ -93,6 +108,12 @@ int _isarFinancialGoalEstimateSize(
 ) {
   var bytesCount = offsets.last;
   bytesCount += 3 + object.goalId.length * 3;
+  {
+    final value = object.note;
+    if (value != null) {
+      bytesCount += 3 + value.length * 3;
+    }
+  }
   bytesCount += 3 + object.title.length * 3;
   return bytesCount;
 }
@@ -106,11 +127,14 @@ void _isarFinancialGoalSerialize(
   writer.writeLong(offsets[0], object.colorValue);
   writer.writeBool(offsets[1], object.completed);
   writer.writeDouble(offsets[2], object.current);
-  writer.writeDateTime(offsets[3], object.deadline);
-  writer.writeString(offsets[4], object.goalId);
-  writer.writeLong(offsets[5], object.iconCodePoint);
-  writer.writeDouble(offsets[6], object.target);
-  writer.writeString(offsets[7], object.title);
+  writer.writeLong(offsets[3], object.currentCents);
+  writer.writeDateTime(offsets[4], object.deadline);
+  writer.writeString(offsets[5], object.goalId);
+  writer.writeLong(offsets[6], object.iconCodePoint);
+  writer.writeString(offsets[7], object.note);
+  writer.writeDouble(offsets[8], object.target);
+  writer.writeLong(offsets[9], object.targetCents);
+  writer.writeString(offsets[10], object.title);
 }
 
 IsarFinancialGoal _isarFinancialGoalDeserialize(
@@ -123,12 +147,15 @@ IsarFinancialGoal _isarFinancialGoalDeserialize(
   object.colorValue = reader.readLong(offsets[0]);
   object.completed = reader.readBool(offsets[1]);
   object.current = reader.readDouble(offsets[2]);
-  object.deadline = reader.readDateTime(offsets[3]);
-  object.goalId = reader.readString(offsets[4]);
-  object.iconCodePoint = reader.readLong(offsets[5]);
+  object.currentCents = reader.readLongOrNull(offsets[3]);
+  object.deadline = reader.readDateTime(offsets[4]);
+  object.goalId = reader.readString(offsets[5]);
+  object.iconCodePoint = reader.readLong(offsets[6]);
   object.id = id;
-  object.target = reader.readDouble(offsets[6]);
-  object.title = reader.readString(offsets[7]);
+  object.note = reader.readStringOrNull(offsets[7]);
+  object.target = reader.readDouble(offsets[8]);
+  object.targetCents = reader.readLongOrNull(offsets[9]);
+  object.title = reader.readString(offsets[10]);
   return object;
 }
 
@@ -146,14 +173,20 @@ P _isarFinancialGoalDeserializeProp<P>(
     case 2:
       return (reader.readDouble(offset)) as P;
     case 3:
-      return (reader.readDateTime(offset)) as P;
+      return (reader.readLongOrNull(offset)) as P;
     case 4:
-      return (reader.readString(offset)) as P;
+      return (reader.readDateTime(offset)) as P;
     case 5:
-      return (reader.readLong(offset)) as P;
+      return (reader.readString(offset)) as P;
     case 6:
-      return (reader.readDouble(offset)) as P;
+      return (reader.readLong(offset)) as P;
     case 7:
+      return (reader.readStringOrNull(offset)) as P;
+    case 8:
+      return (reader.readDouble(offset)) as P;
+    case 9:
+      return (reader.readLongOrNull(offset)) as P;
+    case 10:
       return (reader.readString(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -489,6 +522,80 @@ extension IsarFinancialGoalQueryFilter
   }
 
   QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterFilterCondition>
+      currentCentsIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNull(
+        property: r'currentCents',
+      ));
+    });
+  }
+
+  QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterFilterCondition>
+      currentCentsIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNotNull(
+        property: r'currentCents',
+      ));
+    });
+  }
+
+  QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterFilterCondition>
+      currentCentsEqualTo(int? value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'currentCents',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterFilterCondition>
+      currentCentsGreaterThan(
+    int? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'currentCents',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterFilterCondition>
+      currentCentsLessThan(
+    int? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'currentCents',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterFilterCondition>
+      currentCentsBetween(
+    int? lower,
+    int? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'currentCents',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+      ));
+    });
+  }
+
+  QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterFilterCondition>
       deadlineEqualTo(DateTime value) {
     return QueryBuilder.apply(this, (query) {
       return query.addFilterCondition(FilterCondition.equalTo(
@@ -793,6 +900,160 @@ extension IsarFinancialGoalQueryFilter
   }
 
   QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterFilterCondition>
+      noteIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNull(
+        property: r'note',
+      ));
+    });
+  }
+
+  QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterFilterCondition>
+      noteIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNotNull(
+        property: r'note',
+      ));
+    });
+  }
+
+  QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterFilterCondition>
+      noteEqualTo(
+    String? value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'note',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterFilterCondition>
+      noteGreaterThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'note',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterFilterCondition>
+      noteLessThan(
+    String? value, {
+    bool include = false,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'note',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterFilterCondition>
+      noteBetween(
+    String? lower,
+    String? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'note',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterFilterCondition>
+      noteStartsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.startsWith(
+        property: r'note',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterFilterCondition>
+      noteEndsWith(
+    String value, {
+    bool caseSensitive = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.endsWith(
+        property: r'note',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterFilterCondition>
+      noteContains(String value, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.contains(
+        property: r'note',
+        value: value,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterFilterCondition>
+      noteMatches(String pattern, {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.matches(
+        property: r'note',
+        wildcard: pattern,
+        caseSensitive: caseSensitive,
+      ));
+    });
+  }
+
+  QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterFilterCondition>
+      noteIsEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'note',
+        value: '',
+      ));
+    });
+  }
+
+  QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterFilterCondition>
+      noteIsNotEmpty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        property: r'note',
+        value: '',
+      ));
+    });
+  }
+
+  QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterFilterCondition>
       targetEqualTo(
     double value, {
     double epsilon = Query.epsilon,
@@ -854,6 +1115,80 @@ extension IsarFinancialGoalQueryFilter
         upper: upper,
         includeUpper: includeUpper,
         epsilon: epsilon,
+      ));
+    });
+  }
+
+  QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterFilterCondition>
+      targetCentsIsNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNull(
+        property: r'targetCents',
+      ));
+    });
+  }
+
+  QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterFilterCondition>
+      targetCentsIsNotNull() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(const FilterCondition.isNotNull(
+        property: r'targetCents',
+      ));
+    });
+  }
+
+  QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterFilterCondition>
+      targetCentsEqualTo(int? value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'targetCents',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterFilterCondition>
+      targetCentsGreaterThan(
+    int? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.greaterThan(
+        include: include,
+        property: r'targetCents',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterFilterCondition>
+      targetCentsLessThan(
+    int? value, {
+    bool include = false,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.lessThan(
+        include: include,
+        property: r'targetCents',
+        value: value,
+      ));
+    });
+  }
+
+  QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterFilterCondition>
+      targetCentsBetween(
+    int? lower,
+    int? upper, {
+    bool includeLower = true,
+    bool includeUpper = true,
+  }) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.between(
+        property: r'targetCents',
+        lower: lower,
+        includeLower: includeLower,
+        upper: upper,
+        includeUpper: includeUpper,
       ));
     });
   }
@@ -1046,6 +1381,20 @@ extension IsarFinancialGoalQuerySortBy
   }
 
   QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterSortBy>
+      sortByCurrentCents() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'currentCents', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterSortBy>
+      sortByCurrentCentsDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'currentCents', Sort.desc);
+    });
+  }
+
+  QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterSortBy>
       sortByDeadline() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'deadline', Sort.asc);
@@ -1088,6 +1437,20 @@ extension IsarFinancialGoalQuerySortBy
   }
 
   QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterSortBy>
+      sortByNote() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'note', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterSortBy>
+      sortByNoteDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'note', Sort.desc);
+    });
+  }
+
+  QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterSortBy>
       sortByTarget() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'target', Sort.asc);
@@ -1098,6 +1461,20 @@ extension IsarFinancialGoalQuerySortBy
       sortByTargetDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'target', Sort.desc);
+    });
+  }
+
+  QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterSortBy>
+      sortByTargetCents() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'targetCents', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterSortBy>
+      sortByTargetCentsDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'targetCents', Sort.desc);
     });
   }
 
@@ -1161,6 +1538,20 @@ extension IsarFinancialGoalQuerySortThenBy
   }
 
   QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterSortBy>
+      thenByCurrentCents() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'currentCents', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterSortBy>
+      thenByCurrentCentsDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'currentCents', Sort.desc);
+    });
+  }
+
+  QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterSortBy>
       thenByDeadline() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'deadline', Sort.asc);
@@ -1216,6 +1607,20 @@ extension IsarFinancialGoalQuerySortThenBy
   }
 
   QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterSortBy>
+      thenByNote() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'note', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterSortBy>
+      thenByNoteDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'note', Sort.desc);
+    });
+  }
+
+  QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterSortBy>
       thenByTarget() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'target', Sort.asc);
@@ -1226,6 +1631,20 @@ extension IsarFinancialGoalQuerySortThenBy
       thenByTargetDesc() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'target', Sort.desc);
+    });
+  }
+
+  QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterSortBy>
+      thenByTargetCents() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'targetCents', Sort.asc);
+    });
+  }
+
+  QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QAfterSortBy>
+      thenByTargetCentsDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'targetCents', Sort.desc);
     });
   }
 
@@ -1268,6 +1687,13 @@ extension IsarFinancialGoalQueryWhereDistinct
   }
 
   QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QDistinct>
+      distinctByCurrentCents() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'currentCents');
+    });
+  }
+
+  QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QDistinct>
       distinctByDeadline() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'deadline');
@@ -1288,10 +1714,24 @@ extension IsarFinancialGoalQueryWhereDistinct
     });
   }
 
+  QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QDistinct> distinctByNote(
+      {bool caseSensitive = true}) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'note', caseSensitive: caseSensitive);
+    });
+  }
+
   QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QDistinct>
       distinctByTarget() {
     return QueryBuilder.apply(this, (query) {
       return query.addDistinctBy(r'target');
+    });
+  }
+
+  QueryBuilder<IsarFinancialGoal, IsarFinancialGoal, QDistinct>
+      distinctByTargetCents() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'targetCents');
     });
   }
 
@@ -1329,6 +1769,13 @@ extension IsarFinancialGoalQueryProperty
     });
   }
 
+  QueryBuilder<IsarFinancialGoal, int?, QQueryOperations>
+      currentCentsProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'currentCents');
+    });
+  }
+
   QueryBuilder<IsarFinancialGoal, DateTime, QQueryOperations>
       deadlineProperty() {
     return QueryBuilder.apply(this, (query) {
@@ -1349,9 +1796,22 @@ extension IsarFinancialGoalQueryProperty
     });
   }
 
+  QueryBuilder<IsarFinancialGoal, String?, QQueryOperations> noteProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'note');
+    });
+  }
+
   QueryBuilder<IsarFinancialGoal, double, QQueryOperations> targetProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'target');
+    });
+  }
+
+  QueryBuilder<IsarFinancialGoal, int?, QQueryOperations>
+      targetCentsProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'targetCents');
     });
   }
 

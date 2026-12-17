@@ -17,16 +17,19 @@ abstract final class ExportUtils {
     final buf = StringBuffer();
 
     buf.writeln(
-        'Fecha,Hora,Descripción,Tipo,Categoría,Subcategoría,Monto,Cuenta,Etiquetas,Nota');
+      'Fecha,Hora,Descripción,Tipo,Categoría,Subcategoría,Monto,Cuenta,Etiquetas,Nota',
+    );
 
     final dateFmt = DateFormat('dd/MM/yyyy', 'es');
     final timeFmt = DateFormat('HH:mm', 'es');
 
     for (final t in transactions) {
-      final accountName =
-          t.accountId != null ? (accountMap[t.accountId] ?? t.accountId!) : '';
-      final subName =
-          t.subcategoryId != null ? (subMap[t.subcategoryId] ?? '') : '';
+      final accountName = t.accountId != null
+          ? (accountMap[t.accountId] ?? t.accountId!)
+          : '';
+      final subName = t.subcategoryId != null
+          ? (subMap[t.subcategoryId] ?? '')
+          : '';
       final row = [
         dateFmt.format(t.date),
         timeFmt.format(t.date),
@@ -59,10 +62,12 @@ abstract final class ExportUtils {
     List<WalletCategory> categories = const [],
     List<Subcategory> subcategories = const [],
   }) async {
-    final csv = buildCsv(transactions,
-        accounts: accounts,
-        categories: categories,
-        subcategories: subcategories);
+    final csv = buildCsv(
+      transactions,
+      accounts: accounts,
+      categories: categories,
+      subcategories: subcategories,
+    );
     await Clipboard.setData(ClipboardData(text: csv));
     return transactions.length;
   }

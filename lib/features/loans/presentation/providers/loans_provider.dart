@@ -10,38 +10,47 @@ import '../../../../core/utils/id_gen.dart';
 import '../../../home/domain/models/transaction.dart';
 import '../../../home/presentation/providers/home_provider.dart';
 import '../../../../core/data/local_prefs_service.dart';
+import '../../../../core/money/cash_money.dart';
+
+double _clampPaid(double v, double max) => v < 0 ? 0.0 : (v > max ? max : v);
 
 // ── Isar converters ───────────────────────────────────────────────────────────
 
-IsarLoan _loanToIsar(Loan l) => IsarLoan()
-  ..loanId = l.id
-  ..name = l.name
-  ..amount = l.amount
-  ..paidAmount = l.paidAmount
-  ..typeStr = l.type.name
-  ..date = l.date
-  ..accountId = l.accountId
-  ..dueDate = l.dueDate
-  ..iconCodePoint = l.icon.codePoint
-  ..colorValue = l.color.toARGB32()
-  ..note = l.note;
+IsarLoan _loanToIsar(Loan l) {
+  final amount = toCents(l.amount);
+  final paid = toCents(l.paidAmount);
+  return IsarLoan()
+    ..loanId = l.id
+    ..name = l.name
+    ..amount = fromCents(amount)
+    ..amountCents = amount
+    ..paidAmount = fromCents(paid)
+    ..paidAmountCents = paid
+    ..typeStr = l.type.name
+    ..date = l.date
+    ..accountId = l.accountId
+    ..dueDate = l.dueDate
+    ..iconCodePoint = l.icon.codePoint
+    ..colorValue = l.color.toARGB32()
+    ..note = l.note;
+}
 
 Loan _isarToLoan(IsarLoan il) => Loan(
-      id: il.loanId,
-      name: il.name,
-      amount: il.amount,
-      paidAmount: il.paidAmount,
-      type: LoanType.values.firstWhere(
-        (t) => t.name == il.typeStr,
-        orElse: () => LoanType.lentByMe,
-      ),
-      date: il.date,
-      accountId: il.accountId,
-      dueDate: il.dueDate,
-      icon: IconData(il.iconCodePoint, fontFamily: 'MaterialIcons'),
-      color: Color(il.colorValue),
-      note: il.note,
-    );
+  id: il.loanId,
+  name: il.name,
+  amount: fromCents(il.amountCents ?? toCentsLenient(il.amount)),
+  paidAmount: fromCents(il.paidAmountCents ?? toCentsLenient(il.paidAmount)),
+  type: LoanType.values.firstWhere(
+    (t) => t.name == il.typeStr,
+    orElse: () => LoanType.lentByMe,
+  ),
+  date: il.date,
+  accountId: il.accountId,
+  dueDate: il.dueDate,
+  icon: IconData(il.iconCodePoint, fontFamily: 'MaterialIcons'),
+  color: Color(il.colorValue),
+  note: il.note,
+);
 
 // ── Notifier ──────────────────────────────────────────────────────────────────
 
@@ -65,9 +74,9 @@ class LoansNotifier extends StateNotifier<List<Loan>> {
   }
 
   Future<void> _persistAll() => _isar.writeTxn(() async {
-        await _isar.isarLoans.clear();
-        await _isar.isarLoans.putAll(state.map(_loanToIsar).toList());
-      });
+    await _isar.isarLoans.clear();
+    await _isar.isarLoans.putAll(state.map(_loanToIsar).toList());
+  });
 
   // Returns the generated transaction ID so callers can persist it.
   Future<String?> _addTransaction({
@@ -78,19 +87,27 @@ class LoansNotifier extends StateNotifier<List<Loan>> {
   }) async {
     if (accountId == null) return null;
     final txId = generateId();
-    await _ref.read(transactionsProvider.notifier).add(Transaction(
-          id: txId,
-          merchant: merchant,
-          amount: amount,
-          type: type,
-          category: 'wc6',
-          date: DateTime.now(),
-          accountId: accountId,
-        ));
+    await _ref
+        .read(transactionsProvider.notifier)
+        .add(
+          Transaction(
+            id: txId,
+            merchant: merchant,
+            amount: amount,
+            type: type,
+            category: 'wc6',
+            date: DateTime.now(),
+            accountId: accountId,
+          ),
+        );
     return txId;
   }
 
-  Future<void> add(Loan l) async {
+  Future<void> add(Loan input) async {
+    final l = input.copyWith(
+      amount: roundCash(input.amount),
+      paidAmount: roundCash(input.paidAmount),
+    );
     _isLoaded = true;
     state = [l, ...state];
     await _isar.writeTxn(() => _isar.isarLoans.put(_loanToIsar(l)));
@@ -110,10 +127,15 @@ class LoansNotifier extends StateNotifier<List<Loan>> {
     }
   }
 
-  Future<void> update(Loan updated) async {
+  Future<void> update(Loan input) async {
+    final updated = input.copyWith(
+      amount: roundCash(input.amount),
+      paidAmount: roundCash(input.paidAmount),
+    );
     _isLoaded = true;
     state = [
-      for (final l in state) if (l.id == updated.id) updated else l,
+      for (final l in state)
+        if (l.id == updated.id) updated else l,
     ];
     await _persistAll();
   }
@@ -187,7 +209,11 @@ class LoansNotifier extends StateNotifier<List<Loan>> {
     await _persistAll();
   }
 
-  Future<void> addPayment(String id, double paymentAmount, {String? accountId}) async {
+  Future<void> addPayment(
+    String id,
+    double paymentAmount, {
+    String? accountId,
+  }) async {
     // Validate payment amount
     if (paymentAmount <= 0) {
       debugPrint('LoansNotifier.addPayment: invalid amount: $paymentAmount');
@@ -204,8 +230,11 @@ class LoansNotifier extends StateNotifier<List<Loan>> {
       for (final l in state)
         if (l.id == id)
           l.copyWith(
-              paidAmount:
-                  (l.paidAmount + paymentAmount).clamp(0.0, l.amount))
+            paidAmount: _clampPaid(
+              addCash(l.paidAmount, paymentAmount),
+              l.amount,
+            ),
+          )
         else
           l,
     ];
@@ -257,11 +286,13 @@ final borrowedByMeProvider = Provider<List<Loan>>((ref) {
 final totalLentProvider = Provider<double>((ref) {
   return ref
       .watch(lentByMeProvider)
-      .fold(0.0, (sum, l) => sum + l.remainingAmount);
+      .map((l) => l.remainingAmount)
+      .fold(0.0, addCash);
 });
 
 final totalBorrowedProvider = Provider<double>((ref) {
   return ref
       .watch(borrowedByMeProvider)
-      .fold(0.0, (sum, l) => sum + l.remainingAmount);
+      .map((l) => l.remainingAmount)
+      .fold(0.0, addCash);
 });

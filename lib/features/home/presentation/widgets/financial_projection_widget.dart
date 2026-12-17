@@ -1,3 +1,4 @@
+import 'package:vexa_finance/shared/design_system/vx_glass.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -17,13 +18,10 @@ class FinancialProjectionWidget extends ConsumerWidget {
     final hide = ref.watch(hideAmountsProvider);
     final c = context.colors;
 
-    return Container(
+    return VxGlass(
+      radius: AppSpacing.cardRadius,
+      shadow: false,
       padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-        border: Border.all(color: c.glassBorder, width: 0.5),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -67,8 +65,10 @@ class FinancialProjectionWidget extends ConsumerWidget {
               Expanded(
                 child: _StatCard(
                   label: 'Ingreso (30 días)',
-                  value: maskMoney(hide,
-                      '$currency${projection.averageMonthlyIncome.toStringAsFixed(0)}'),
+                  value: maskMoney(
+                    hide,
+                    '$currency${projection.averageMonthlyIncome.toStringAsFixed(0)}',
+                  ),
                   color: AppColors.positive,
                 ),
               ),
@@ -76,8 +76,10 @@ class FinancialProjectionWidget extends ConsumerWidget {
               Expanded(
                 child: _StatCard(
                   label: 'Gasto (30 días)',
-                  value: maskMoney(hide,
-                      '$currency${projection.averageMonthlyExpense.toStringAsFixed(0)}'),
+                  value: maskMoney(
+                    hide,
+                    '$currency${projection.averageMonthlyExpense.toStringAsFixed(0)}',
+                  ),
                   color: AppColors.negative,
                 ),
               ),
@@ -137,10 +139,12 @@ class _ProjectionChart extends StatelessWidget {
     }
 
     final points = projection.projections;
-    final minBalance =
-        points.map((p) => p.balance).reduce((a, b) => a < b ? a : b);
-    final maxBalance =
-        points.map((p) => p.balance).reduce((a, b) => a > b ? a : b);
+    final minBalance = points
+        .map((p) => p.balance)
+        .reduce((a, b) => a < b ? a : b);
+    final maxBalance = points
+        .map((p) => p.balance)
+        .reduce((a, b) => a > b ? a : b);
     final range = maxBalance - minBalance;
 
     return SizedBox(
@@ -189,8 +193,9 @@ class _ProjectionChartPainter extends CustomPainter {
     for (int i = 0; i < points.length; i++) {
       final point = points[i];
       final x = (i / (points.length - 1)) * size.width;
-      final normalizedBalance =
-          range == 0 ? 0.5 : (point.balance - minBalance) / range;
+      final normalizedBalance = range == 0
+          ? 0.5
+          : (point.balance - minBalance) / range;
       final y = size.height * (1 - normalizedBalance);
 
       if (i == 0) {
@@ -210,8 +215,9 @@ class _ProjectionChartPainter extends CustomPainter {
     for (int i = 0; i < points.length; i++) {
       final point = points[i];
       final x = (i / (points.length - 1)) * size.width;
-      final normalizedBalance =
-          range == 0 ? 0.5 : (point.balance - minBalance) / range;
+      final normalizedBalance = range == 0
+          ? 0.5
+          : (point.balance - minBalance) / range;
       final y = size.height * (1 - normalizedBalance);
 
       canvas.drawCircle(Offset(x, y), 3, pointPaint);

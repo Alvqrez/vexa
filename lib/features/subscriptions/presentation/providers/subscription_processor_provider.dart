@@ -21,11 +21,7 @@ class SubscriptionProcessor {
       // Comparar solo fecha (sin hora)
       final nextDate = subscription.nextBillingDate.toUtc();
       final today = DateTime.utc(now.year, now.month, now.day);
-      final nextDay = DateTime.utc(
-        nextDate.year,
-        nextDate.month,
-        nextDate.day,
-      );
+      final nextDay = DateTime.utc(nextDate.year, nextDate.month, nextDate.day);
 
       // Procesar si la fecha de vencimiento es hoy o anterior
       if (nextDay.isBefore(today) || nextDay.isAtSameMomentAs(today)) {
@@ -35,7 +31,9 @@ class SubscriptionProcessor {
               .chargeSubscription(subscription);
           processed++;
         } catch (e) {
-          debugPrint('SubscriptionProcessor: failed to charge ${subscription.name}: $e');
+          debugPrint(
+            'SubscriptionProcessor: failed to charge ${subscription.name}: $e',
+          );
           // Continuar con otras suscripciones si hay error
         }
       }
@@ -52,8 +50,8 @@ final subscriptionProcessorProvider = Provider((ref) {
 /// Provider que maneja el estado del procesamiento automático
 final subscriptionAutoProcessProvider =
     StateNotifierProvider<SubscriptionAutoProcessNotifier, bool>(
-  (ref) => SubscriptionAutoProcessNotifier(ref),
-);
+      (ref) => SubscriptionAutoProcessNotifier(ref),
+    );
 
 class SubscriptionAutoProcessNotifier extends StateNotifier<bool> {
   SubscriptionAutoProcessNotifier(this._ref) : super(false) {
@@ -77,7 +75,9 @@ class SubscriptionAutoProcessNotifier extends StateNotifier<bool> {
   Future<void> _markProcessedToday() async {
     final now = DateTime.now();
     await LocalPrefsService.setString(
-        _kLastProcessedKey, '${now.year}-${now.month}-${now.day}');
+      _kLastProcessedKey,
+      '${now.year}-${now.month}-${now.day}',
+    );
   }
 
   void _initializeAutoProcessing() {
@@ -102,11 +102,15 @@ class SubscriptionAutoProcessNotifier extends StateNotifier<bool> {
       final processor = _ref.read(subscriptionProcessorProvider);
       final processed = await processor.processSubscriptions();
       if (processed > 0) {
-        debugPrint('SubscriptionAutoProcessor: processed $processed subscriptions');
+        debugPrint(
+          'SubscriptionAutoProcessor: processed $processed subscriptions',
+        );
       }
       await _markProcessedToday();
     } catch (e, st) {
-      debugPrint('SubscriptionAutoProcessor._processSubscriptions error: $e\n$st');
+      debugPrint(
+        'SubscriptionAutoProcessor._processSubscriptions error: $e\n$st',
+      );
     } finally {
       _isProcessing = false;
       state = false;
@@ -121,7 +125,9 @@ class SubscriptionAutoProcessNotifier extends StateNotifier<bool> {
       final processor = _ref.read(subscriptionProcessorProvider);
       final processed = await processor.processSubscriptions();
       if (processed > 0) {
-        debugPrint('SubscriptionAutoProcessor: manual trigger processed $processed subscriptions');
+        debugPrint(
+          'SubscriptionAutoProcessor: manual trigger processed $processed subscriptions',
+        );
       }
       await _markProcessedToday();
     } catch (e, st) {

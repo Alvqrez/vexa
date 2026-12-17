@@ -1,3 +1,6 @@
+import 'package:vexa_finance/shared/navigation/app_tabs.dart';
+import 'package:vexa_finance/shared/design_system/vx_dialogs.dart';
+import 'package:vexa_finance/shared/design_system/vx_components.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:vexa_finance/core/utils/haptics.dart';
@@ -7,14 +10,15 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/vexa_colors_ext.dart';
 import '../../../../core/constants/app_spacing.dart';
 import '../../../../core/constants/app_curves.dart';
-import 'package:intl/intl.dart';
 import '../../../../core/providers/settings_provider.dart';
 import '../../../home/presentation/providers/home_provider.dart';
 import '../../../subscriptions/presentation/providers/subscriptions_provider.dart';
 import '../../../goals/presentation/providers/goals_provider.dart';
 import '../../../budget/presentation/providers/budget_provider.dart';
 import '../../../loans/presentation/providers/loans_provider.dart';
-import '../../../gamification/presentation/widgets/streak_widget.dart';
+import '../../../gamification/presentation/pages/streak_page.dart';
+import '../../../gamification/presentation/providers/gamification_provider.dart';
+import '../../domain/profile_stats.dart';
 import '../../../education/presentation/pages/education_page.dart';
 import 'personal_data_page.dart';
 import 'currency_page.dart';
@@ -25,6 +29,10 @@ import '../../../coach/presentation/pages/time_machine_page.dart';
 import 'rate_app_page.dart';
 import 'about_page.dart';
 import 'settings_page.dart';
+import '../../../import/presentation/import_page.dart';
+import '../../../home/presentation/pages/all_transactions_page.dart';
+import '../../../wallet/presentation/pages/wallet_categories_page.dart';
+import '../../../wallet/presentation/providers/wallet_provider.dart';
 import '../../../auth/presentation/pages/login_page.dart';
 import '../../../home/presentation/pages/customize_home_sheet.dart';
 
@@ -39,7 +47,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage>
     with SingleTickerProviderStateMixin {
   late AnimationController _stagger;
 
-  static const _sectionCount = 6;
+  static const _sectionCount = 7;
 
   @override
   void initState() {
@@ -65,13 +73,13 @@ class _ProfilePageState extends ConsumerState<ProfilePage>
         curve: Interval(start, end, curve: AppCurves.gentle),
       ),
       child: SlideTransition(
-        position: Tween<Offset>(
-          begin: const Offset(0, 0.12),
-          end: Offset.zero,
-        ).animate(CurvedAnimation(
-          parent: _stagger,
-          curve: Interval(start, end, curve: AppCurves.spring),
-        )),
+        position: Tween<Offset>(begin: const Offset(0, 0.12), end: Offset.zero)
+            .animate(
+              CurvedAnimation(
+                parent: _stagger,
+                curve: Interval(start, end, curve: AppCurves.spring),
+              ),
+            ),
         child: child,
       ),
     );
@@ -83,48 +91,43 @@ class _ProfilePageState extends ConsumerState<ProfilePage>
     return Scaffold(
       backgroundColor: c.background,
       body: Stack(
-      children: [
-        const _ProfileBg(),
-        SafeArea(
-          bottom: false,
-          child: CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            slivers: [
-              SliverPadding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.screenPadding,
+        children: [
+          const _ProfileBg(),
+          SafeArea(
+            bottom: false,
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.screenPadding,
+                  ),
+                  sliver: SliverList(
+                    delegate: SliverChildListDelegate([
+                      const SizedBox(height: AppSpacing.sm),
+                      const _ProfilePageHeader(),
+                      _reveal(0, const _ProfileHero()),
+                      const SizedBox(height: AppSpacing.xl),
+                      _reveal(1, const _StatsRow()),
+                      const SizedBox(height: AppSpacing.xxl),
+                      _reveal(2, const _AccountSettings()),
+                      const SizedBox(height: AppSpacing.xl),
+                      _reveal(3, const _DataSettings()),
+                      const SizedBox(height: AppSpacing.xl),
+                      _reveal(4, const _AppSettings()),
+                      const SizedBox(height: AppSpacing.xl),
+                      _reveal(5, const _SupportSettings()),
+                      const SizedBox(height: AppSpacing.xl),
+                      _reveal(6, const _SessionSettings()),
+                      const NavBarClearance(extra: AppSpacing.xxxl),
+                    ]),
+                  ),
                 ),
-                sliver: SliverList(
-                  delegate: SliverChildListDelegate([
-                    const SizedBox(height: AppSpacing.lg),
-                    _reveal(0, const _ProfilePageHeader()),
-                    const SizedBox(height: AppSpacing.xxl),
-                    _reveal(1, const _ProfileHeroCard()),
-                    const SizedBox(height: AppSpacing.xl),
-                    _reveal(2, const StreakWidget()),
-                    const SizedBox(height: AppSpacing.xl),
-                    _reveal(3, const _StatsRow()),
-                    const SizedBox(height: AppSpacing.xl),
-                    _reveal(4, const _AccountSettings()),
-                    const SizedBox(height: AppSpacing.md),
-                    _reveal(4, const _SupportSettings()),
-                    const SizedBox(height: AppSpacing.xl),
-                    _reveal(5, const _UseSeedButton()),
-                    const SizedBox(height: AppSpacing.md),
-                    _reveal(5, const _SignOutButton()),
-                    const SizedBox(
-                      height: AppSpacing.bottomNavHeight +
-                          AppSpacing.bottomNavBottomPadding +
-                          AppSpacing.xxxl,
-                    ),
-                  ]),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      ],
-    ),
+        ],
+      ),
     );
   }
 }
@@ -135,50 +138,7 @@ class _ProfileBg extends StatelessWidget {
   const _ProfileBg();
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Positioned.fill(
-      child: Stack(
-        children: [
-          Container(color: c.background),
-          Positioned(
-            top: -120,
-            left: -60,
-            child: Container(
-              width: 340,
-              height: 340,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    AppColors.petroleum.withValues(alpha: 0.14),
-                    Colors.transparent,
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            top: 300,
-            right: -80,
-            child: Container(
-              width: 240,
-              height: 240,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    AppColors.emerald.withValues(alpha: 0.06),
-                    Colors.transparent,
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => const VxPageBackground();
 }
 
 // ── Page header ───────────────────────────────────────────────────────────────
@@ -190,33 +150,136 @@ class _ProfilePageHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final canPop = Navigator.canPop(context);
-    return Row(
-      children: [
-        if (canPop) ...[
-          GestureDetector(
-            onTap: () => Navigator.of(context).pop(),
-            child: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: c.glass,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: c.glassBorder, width: 0.5),
-              ),
-              child: Icon(
-                Icons.arrow_back_ios_rounded,
-                color: c.textSecondary,
-                size: 16,
-              ),
+    return SizedBox(
+      height: 48,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Text(
+            'Perfil',
+            style: AppTypography.labelL.copyWith(
+              color: c.textPrimary,
+              fontWeight: FontWeight.w600,
             ),
           ),
-          const SizedBox(width: AppSpacing.md),
+          if (canPop)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: VxPressable(
+                onTap: () => Navigator.of(context).pop(),
+                semanticLabel: 'Volver',
+                child: VxGlass(
+                  role: VxGlassRole.control,
+                  shape: BoxShape.circle,
+                  shadow: false,
+                  child: SizedBox.square(
+                    dimension: 40,
+                    child: Icon(
+                      Icons.arrow_back_ios_new_rounded,
+                      color: c.textPrimary,
+                      size: 17,
+                    ),
+                  ),
+                ),
+              ),
+            ),
         ],
-        Expanded(
-          child: Text(
-            'Perfil',
-            style: AppTypography.headingM.copyWith(
-              color: c.textPrimary,
+      ),
+    );
+  }
+}
+
+// ── Hero: avatar, name, edit ──────────────────────────────────────────────────
+
+class _ProfileHero extends ConsumerWidget {
+  const _ProfileHero();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final profile = ref.watch(userProfileProvider);
+    final displayName = profile.name.isEmpty ? 'Tu nombre' : profile.name;
+    final path = profile.photoPath;
+    final file = path != null ? File(path) : null;
+    final hasPhoto = file != null && file.existsSync();
+
+    void edit() => Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const PersonalDataPage()));
+
+    return Column(
+      children: [
+        const SizedBox(height: AppSpacing.md),
+        VxPressable(
+          onTap: edit,
+          semanticLabel: 'Editar foto y datos',
+          child: Container(
+            width: 104,
+            height: 104,
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [c.ink(0.40), c.ink(0.06)],
+              ),
+            ),
+            child: Container(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: hasPhoto
+                    ? null
+                    : LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [AppColors.accent, AppColors.emeraldDim],
+                      ),
+                image: hasPhoto
+                    ? DecorationImage(image: FileImage(file), fit: BoxFit.cover)
+                    : null,
+              ),
+              alignment: Alignment.center,
+              child: hasPhoto
+                  ? null
+                  : Text(
+                      profile.initial,
+                      style: AppTypography.displayM.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        Text(
+          displayName,
+          textAlign: TextAlign.center,
+          style: AppTypography.headingL.copyWith(color: c.textPrimary),
+        ),
+        if (profile.email.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(
+            profile.email,
+            textAlign: TextAlign.center,
+            style: AppTypography.bodyM.copyWith(color: c.textTertiary),
+          ),
+        ],
+        const SizedBox(height: AppSpacing.md),
+        VxPressable(
+          onTap: edit,
+          child: VxGlass(
+            role: VxGlassRole.control,
+            radius: 18,
+            shadow: false,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+            child: Text(
+              'Editar perfil',
+              style: AppTypography.labelM.copyWith(
+                color: c.textPrimary,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ),
@@ -225,168 +288,52 @@ class _ProfilePageHeader extends StatelessWidget {
   }
 }
 
-// ── Hero card ─────────────────────────────────────────────────────────────────
-
-class _ProfileHeroCard extends ConsumerWidget {
-  const _ProfileHeroCard();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
-    final profile = ref.watch(userProfileProvider);
-    final displayName = profile.name.isEmpty ? 'Usuario' : profile.name;
-    final displayEmail = profile.email.isEmpty ? 'Sin email' : profile.email;
-
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppSpacing.cardRadiusL + 3),
-        color: c.glass,
-        border: Border.all(color: c.glassBorder, width: 0.5),
-      ),
-      child: Container(
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppSpacing.cardRadiusL),
-          color: c.cardElevated,
-        ),
-        child: Row(
-          children: [
-            Stack(
-              children: [
-                Builder(builder: (context) {
-                  final path = profile.photoPath;
-                  final file = path != null ? File(path) : null;
-                  final hasPhoto = file != null && file.existsSync();
-                  return Container(
-                    width: 64,
-                    height: 64,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(20),
-                      gradient: hasPhoto
-                          ? null
-                          : const LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [AppColors.petroleum, AppColors.emeraldDim],
-                            ),
-                      image: hasPhoto
-                          ? DecorationImage(
-                              image: FileImage(file),
-                              fit: BoxFit.cover,
-                            )
-                          : null,
-                    ),
-                    child: hasPhoto
-                        ? null
-                        : Center(
-                            child: Text(
-                              profile.initial,
-                              style: AppTypography.headingM.copyWith(
-                                color: c.textPrimary,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 26,
-                              ),
-                            ),
-                          ),
-                  );
-                }),
-                Positioned(
-                  bottom: 0,
-                  right: 0,
-                  child: Container(
-                    width: 18,
-                    height: 18,
-                    decoration: BoxDecoration(
-                      color: AppColors.emerald,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: c.cardElevated,
-                        width: 2.5,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(width: AppSpacing.lg),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    displayName,
-                    style: AppTypography.headingS.copyWith(
-                      color: c.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    displayEmail,
-                    style: AppTypography.bodyS.copyWith(
-                      color: c.textTertiary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── Stats row ─────────────────────────────────────────────────────────────────
+// ── Stats pills ───────────────────────────────────────────────────────────────
 
 class _StatsRow extends ConsumerWidget {
   const _StatsRow();
 
-  String _fmtAmount(double v, String sym) =>
-      v >= 1000 ? '$sym${(v / 1000).toStringAsFixed(1)}k' : '$sym${v.toStringAsFixed(0)}';
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final now = DateTime.now();
-    final txns = ref.watch(transactionsProvider);
-    final income = ref.watch(monthlyIncomeProvider);
-    final expenses = ref.watch(monthlyExpensesProvider);
-    final currency = ref.watch(currencySymbolProvider);
-
-    final monthTxns = txns
+    final streak = ref.watch(currentStreakProvider);
+    final monthTxns = ref
+        .watch(transactionsProvider)
         .where((t) => t.date.month == now.month && t.date.year == now.year)
         .length;
-    final savingsRate = income > 0
-        ? ((income - expenses) / income * 100).round().clamp(0, 100)
-        : 0;
-    final rawMonth = DateFormat('MMM', 'es').format(now);
-    final monthLabel = rawMonth[0].toUpperCase() + rawMonth.substring(1);
+    final rate = monthSavingsRatePercent(
+      income: ref.watch(monthlyIncomeProvider),
+      expenses: ref.watch(monthlyExpensesProvider),
+    );
 
     return Row(
       children: [
         Expanded(
-          child: _MiniStat(
+          child: _StatPill(
+            value: '$streak',
+            label: streak == 1 ? 'día de racha' : 'días de racha',
+            icon: Icons.local_fire_department_rounded,
+            color: AppColors.warning,
+            onTap: () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => const StreakPage())),
+          ),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(
+          child: _StatPill(
             value: '$monthTxns',
-            label: 'Transacciones',
-            icon: Icons.receipt_long_outlined,
-            color: AppColors.petroleum,
+            label: 'movimientos este mes',
+            icon: Icons.receipt_long_rounded,
+            color: AppColors.accent,
           ),
         ),
         const SizedBox(width: AppSpacing.sm),
         Expanded(
-          child: _MiniStat(
-            value: _fmtAmount(expenses, currency),
-            label: 'Gastos $monthLabel',
-            icon: Icons.north_rounded,
-            color: AppColors.negative,
-          ),
-        ),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(
-          child: _MiniStat(
-            value: '$savingsRate%',
-            label: 'Tasa ahorro',
-            icon: Icons.trending_up_rounded,
+          child: _StatPill(
+            value: rate == null ? '—' : '$rate%',
+            label: 'de ahorro este mes',
+            icon: Icons.savings_rounded,
             color: AppColors.positive,
           ),
         ),
@@ -395,63 +342,49 @@ class _StatsRow extends ConsumerWidget {
   }
 }
 
-class _MiniStat extends StatelessWidget {
-  const _MiniStat({
+class _StatPill extends StatelessWidget {
+  const _StatPill({
     required this.value,
     required this.label,
     required this.icon,
     required this.color,
+    this.onTap,
   });
+
   final String value;
   final String label;
   final IconData icon;
   final Color color;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Container(
-      padding: const EdgeInsets.all(2.5),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppSpacing.cardRadius + 2.5),
-        color: c.glass,
-        border: Border.all(color: c.glassBorder, width: 0.5),
-      ),
-      child: Container(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        decoration: BoxDecoration(
-          color: c.card,
-          borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(9),
-              ),
-              child: Icon(icon, size: 14, color: color),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Text(
+    return VxSurface(
+      onTap: onTap,
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
+      child: Column(
+        children: [
+          Icon(icon, size: 18, color: color),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
               value,
-              style: AppTypography.headingS.copyWith(
-                color: c.textPrimary,
-                fontSize: 15,
-              ),
+              style: AppTypography.headingM.copyWith(color: c.textPrimary),
             ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: AppTypography.labelS.copyWith(
-                color: c.textTertiary,
-              ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            maxLines: 2,
+            textAlign: TextAlign.center,
+            style: AppTypography.labelS.copyWith(
+              color: c.textTertiary,
+              height: 1.25,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -459,24 +392,15 @@ class _MiniStat extends StatelessWidget {
 
 // ── Settings sections ─────────────────────────────────────────────────────────
 
+/// Neutral tile colour for system-type rows (security, settings, about).
+const _kSettingsGrey = Color(0xFF9AA0B0);
+
+void _push(BuildContext context, Widget page) {
+  Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+}
+
 class _AccountSettings extends ConsumerWidget {
   const _AccountSettings();
-
-  void _push(BuildContext context, Widget page) {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => page),
-    );
-  }
-
-  void _openCustomizeHome(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      useSafeArea: true,
-      builder: (_) => const CustomizeHomeSheet(),
-    );
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -485,41 +409,93 @@ class _AccountSettings extends ConsumerWidget {
       title: 'Mi cuenta',
       items: [
         _SettingsItem(
-          icon: Icons.person_outline_rounded,
+          icon: Icons.person_rounded,
           label: 'Datos personales',
-          color: AppColors.petroleum,
+          color: AppColors.accent,
           onTap: () => _push(context, const PersonalDataPage()),
         ),
         _SettingsItem(
-          icon: Icons.dashboard_customize_rounded,
-          label: 'Personalizar inicio',
-          color: AppColors.catEntertainment,
-          onTap: () => _openCustomizeHome(context),
-        ),
-        _SettingsItem(
-          icon: Icons.euro_rounded,
+          icon: Icons.attach_money_rounded,
           label: 'Moneda',
           trailing: currencyCode,
-          color: AppColors.emerald,
+          color: AppColors.positive,
           onTap: () => _push(context, const CurrencyPage()),
         ),
         _SettingsItem(
-          icon: Icons.notifications_outlined,
+          icon: Icons.notifications_rounded,
           label: 'Notificaciones',
-          color: AppColors.warning,
+          color: AppColors.negative,
           onTap: () => _push(context, const NotificationsPage()),
         ),
         _SettingsItem(
-          icon: Icons.lock_outline_rounded,
+          icon: Icons.lock_rounded,
           label: 'Seguridad',
-          color: AppColors.catTransport,
+          color: _kSettingsGrey,
           onTap: () => _push(context, const SecurityPage()),
         ),
+      ],
+    );
+  }
+}
+
+class _AppSettings extends StatelessWidget {
+  const _AppSettings();
+
+  @override
+  Widget build(BuildContext context) {
+    return _SettingsSection(
+      title: 'App',
+      items: [
         _SettingsItem(
-          icon: Icons.settings_outlined,
-          label: 'Configuración',
-          color: context.colors.textSecondary,
+          icon: Icons.tune_rounded,
+          label: 'Configuración y apariencia',
+          color: _kSettingsGrey,
           onTap: () => _push(context, const SettingsPage()),
+        ),
+        _SettingsItem(
+          icon: Icons.dashboard_customize_rounded,
+          label: 'Personalizar Inicio',
+          color: AppColors.petroleum,
+          onTap: () => showModalBottomSheet<void>(
+            context: context,
+            isScrollControlled: true,
+            backgroundColor: Colors.transparent,
+            useSafeArea: true,
+            builder: (_) => const CustomizeHomeSheet(),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _DataSettings extends ConsumerWidget {
+  const _DataSettings();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cats = ref.watch(walletCategoriesProvider).length;
+    return _SettingsSection(
+      title: 'Mis datos',
+      items: [
+        _SettingsItem(
+          icon: Icons.receipt_long_rounded,
+          label: 'Todos los movimientos',
+          color: AppColors.accent,
+          onTap: () => _push(context, const AllTransactionsPage()),
+        ),
+        _SettingsItem(
+          icon: Icons.category_rounded,
+          label: 'Categorías',
+          trailing: '$cats',
+          color: AppColors.catShopping,
+          onTap: () => _push(context, const WalletCategoriesPage()),
+        ),
+        _SettingsItem(
+          icon: Icons.upload_file_rounded,
+          label: 'Importar movimientos (CSV)',
+          color: AppColors.warning,
+          onTap: () => _push(context, const ImportPage()),
         ),
       ],
     );
@@ -529,19 +505,13 @@ class _AccountSettings extends ConsumerWidget {
 class _SupportSettings extends StatelessWidget {
   const _SupportSettings();
 
-  void _push(BuildContext context, Widget page) {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => page),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return _SettingsSection(
-      title: 'Soporte',
+      title: 'Aprender y soporte',
       items: [
         _SettingsItem(
-          icon: Icons.school_outlined,
+          icon: Icons.school_rounded,
           label: 'Educación financiera',
           color: AppColors.petroleum,
           onTap: () => _push(context, const EducationPage()),
@@ -549,29 +519,53 @@ class _SupportSettings extends StatelessWidget {
         _SettingsItem(
           icon: Icons.history_toggle_off_rounded,
           label: 'Vexa Time Machine',
-          color: const Color(0xFF7C5CFC),
+          color: AppColors.accent,
           onTap: () => _push(context, const TimeMachinePage()),
         ),
         _SettingsItem(
-          icon: Icons.help_outline_rounded,
+          icon: Icons.help_rounded,
           label: 'Preguntas frecuentes',
-          color: AppColors.catShopping,
+          color: AppColors.positive,
           onTap: () => _push(context, const HelpCenterPage()),
         ),
         _SettingsItem(
-          icon: Icons.star_outline_rounded,
+          icon: Icons.star_rounded,
           label: 'Valorar Vexa',
-          color: AppColors.catEntertainment,
+          color: AppColors.warning,
           onTap: () => _push(context, const RateAppPage()),
         ),
         _SettingsItem(
-          icon: Icons.info_outline_rounded,
+          icon: Icons.info_rounded,
           label: 'Sobre Vexa',
           trailing: '1.0.0',
-          color: context.colors.textTertiary,
+          color: _kSettingsGrey,
           onTap: () => _push(context, const AboutPage()),
         ),
       ],
+    );
+  }
+}
+
+class _SessionSettings extends StatelessWidget {
+  const _SessionSettings();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return VxGlass(
+      child: Column(
+        children: [
+          const _UseSeedButton(),
+          Divider(
+            height: 1,
+            thickness: 0.5,
+            indent: AppSpacing.lg,
+            endIndent: AppSpacing.lg,
+            color: c.glassBorder,
+          ),
+          const _SignOutButton(),
+        ],
+      ),
     );
   }
 }
@@ -588,43 +582,30 @@ class _SettingsSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(bottom: AppSpacing.md),
+          padding: const EdgeInsets.only(
+            left: AppSpacing.lg,
+            bottom: AppSpacing.sm,
+          ),
           child: Text(
             title,
-            style: AppTypography.headingS.copyWith(
-              color: c.textPrimary,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.4,
+            style: AppTypography.labelM.copyWith(
+              color: c.textTertiary,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ),
-        Container(
-          decoration: BoxDecoration(
-            color: c.card,
-            borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-            border: Border.all(color: c.glassBorder, width: 0.5),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.12),
-                blurRadius: 16,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
+        VxGlass(
           child: Column(
             children: [
               for (int i = 0; i < items.length; i++) ...[
                 items[i],
                 if (i < items.length - 1)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                    ),
-                    child: Divider(
-                      height: 1,
-                      thickness: 0.5,
-                      color: c.glassBorder,
-                    ),
+                  Divider(
+                    height: 1,
+                    thickness: 0.5,
+                    // Aligned with the label, past the icon (Apple style).
+                    indent: AppSpacing.lg + 30 + AppSpacing.md,
+                    color: c.glassBorder,
                   ),
               ],
             ],
@@ -652,52 +633,36 @@ class _SettingsItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return GestureDetector(
+    return InkWell(
       onTap: () {
         Haptics.selectionClick();
         onTap?.call();
       },
-      behavior: HitTestBehavior.opaque,
       child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.lg,
-          vertical: AppSpacing.md,
+          vertical: 12,
         ),
         child: Row(
           children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(icon, size: 16, color: color),
-            ),
+            // Tinted glass tile (the app-wide icon style).
+            VxGlyph(icon, color: color, size: 32),
             const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Text(
                 label,
-                style: AppTypography.labelL.copyWith(
-                  color: c.textPrimary,
-                ),
+                style: AppTypography.bodyL.copyWith(color: c.textPrimary),
               ),
             ),
             if (trailing != null)
               Padding(
-                padding: const EdgeInsets.only(right: AppSpacing.sm),
+                padding: const EdgeInsets.only(right: AppSpacing.xs),
                 child: Text(
                   trailing!,
-                  style: AppTypography.labelM.copyWith(
-                    color: c.textTertiary,
-                  ),
+                  style: AppTypography.bodyM.copyWith(color: c.textTertiary),
                 ),
               ),
-            Icon(
-              Icons.chevron_right_rounded,
-              size: 18,
-              color: c.textTertiary,
-            ),
+            Icon(Icons.chevron_right_rounded, size: 20, color: c.ink(0.3)),
           ],
         ),
       ),
@@ -711,33 +676,15 @@ class _UseSeedButton extends ConsumerWidget {
   const _UseSeedButton();
 
   Future<void> _load(BuildContext context, WidgetRef ref) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) {
-        final cc = ctx.colors;
-        return AlertDialog(
-          backgroundColor: cc.cardElevated,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: Text('Cargar datos de ejemplo',
-              style: AppTypography.headingS.copyWith(color: cc.textPrimary)),
-          content: Text(
-            'Se cargarán cuentas, transacciones, préstamos, suscripciones, metas y presupuestos de muestra. Los datos actuales serán reemplazados.',
-            style: AppTypography.bodyM.copyWith(color: cc.textSecondary),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text('Cancelar',
-                  style: AppTypography.labelL.copyWith(color: cc.textSecondary)),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text('Cargar',
-                  style: AppTypography.labelL.copyWith(color: AppColors.petroleum)),
-            ),
-          ],
-        );
-      },
+    final confirmed = await showVxNotice(
+      context,
+      kind: VxNoticeKind.warning,
+      title: 'Cargar datos de ejemplo',
+      message:
+          'Se cargarán cuentas, transacciones, préstamos, suscripciones, '
+          'metas y presupuestos de muestra. Los datos actuales serán '
+          'reemplazados.',
+      confirmLabel: 'Cargar',
     );
 
     if (confirmed != true || !context.mounted) return;
@@ -750,41 +697,32 @@ class _UseSeedButton extends ConsumerWidget {
     await ref.read(loansProvider.notifier).seed();
     if (!context.mounted) return;
     final sc = context.colors;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text('Datos de ejemplo cargados.',
-          style: AppTypography.labelM.copyWith(color: sc.textPrimary)),
-      backgroundColor: sc.card,
-      behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppSpacing.cardRadius)),
-    ));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Datos de ejemplo cargados.',
+          style: AppTypography.labelM.copyWith(color: sc.textPrimary),
+        ),
+        backgroundColor: sc.card,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return GestureDetector(
+    return InkWell(
       onTap: () => _load(context, ref),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
-        decoration: BoxDecoration(
-          color: AppColors.petroleumSurface,
-          borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-          border: Border.all(
-            color: AppColors.petroleum.withValues(alpha: 0.25),
-            width: 0.5,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 15),
+        child: Center(
+          child: Text(
+            'Cargar datos de ejemplo',
+            style: AppTypography.bodyL.copyWith(color: AppColors.accent),
           ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.auto_awesome_rounded,
-                color: AppColors.petroleumLight, size: 18),
-            const SizedBox(width: AppSpacing.sm),
-            Text('Usar seed',
-                style: AppTypography.labelL
-                    .copyWith(color: AppColors.petroleumLight)),
-          ],
         ),
       ),
     );
@@ -797,38 +735,13 @@ class _SignOutButton extends StatelessWidget {
   const _SignOutButton();
 
   Future<void> _confirm(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) {
-        final cc = ctx.colors;
-        return AlertDialog(
-          backgroundColor: cc.cardElevated,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
-          title: Text(
-            'Cerrar sesión',
-            style: AppTypography.headingS.copyWith(color: cc.textPrimary),
-          ),
-          content: Text(
-            '¿Estás seguro de que quieres cerrar sesión?',
-            style: AppTypography.bodyM.copyWith(color: cc.textSecondary),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text('Cancelar',
-                  style: AppTypography.labelL
-                      .copyWith(color: cc.textSecondary)),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text('Cerrar sesión',
-                  style: AppTypography.labelL.copyWith(color: AppColors.negative)),
-            ),
-          ],
-        );
-      },
+    final confirmed = await showVxNotice(
+      context,
+      kind: VxNoticeKind.warning,
+      destructive: true,
+      title: 'Cerrar sesión',
+      message: '¿Seguro que quieres cerrar sesión?',
+      confirmLabel: 'Cerrar sesión',
     );
 
     if (confirmed != true || !context.mounted) return;
@@ -846,35 +759,15 @@ class _SignOutButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return InkWell(
       onTap: () => _confirm(context),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
-        decoration: BoxDecoration(
-          color: AppColors.negativeSurface,
-          borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-          border: Border.all(
-            color: AppColors.negative.withValues(alpha: 0.20),
-            width: 0.5,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 15),
+        child: Center(
+          child: Text(
+            'Cerrar sesión',
+            style: AppTypography.bodyL.copyWith(color: AppColors.negative),
           ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(
-              Icons.logout_rounded,
-              color: AppColors.negative,
-              size: 18,
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Text(
-              'Cerrar sesión',
-              style: AppTypography.labelL.copyWith(
-                color: AppColors.negative,
-              ),
-            ),
-          ],
         ),
       ),
     );

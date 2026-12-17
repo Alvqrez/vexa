@@ -10,7 +10,7 @@ class IsarWalletCategory {
   late String name;
   late int colorValue;
   late int iconCodePoint;
-  late String typeStr;   // WalletCategoryType.name
+  late String typeStr; // WalletCategoryType.name
   late int sortOrder;
   late bool isDefault;
 }

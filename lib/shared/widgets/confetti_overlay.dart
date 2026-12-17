@@ -58,14 +58,15 @@ class _ConfettiEntryState extends State<_ConfettiEntry>
     super.initState();
     final rng = math.Random();
     _particles = List.generate(_count, (_) => _Particle.random(rng));
-    _ctrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2200),
-    )
-      ..forward()
-      ..addStatusListener((s) {
-        if (s == AnimationStatus.completed) widget.onDone();
-      });
+    _ctrl =
+        AnimationController(
+            vsync: this,
+            duration: const Duration(milliseconds: 2200),
+          )
+          ..forward()
+          ..addStatusListener((s) {
+            if (s == AnimationStatus.completed) widget.onDone();
+          });
   }
 
   @override
@@ -95,26 +96,26 @@ class _ConfettiEntryState extends State<_ConfettiEntry>
 
 class _Particle {
   _Particle.random(math.Random rng)
-      : x = rng.nextDouble(),
-        vx = (rng.nextDouble() - 0.5) * 0.6,
-        vy = -(0.4 + rng.nextDouble() * 0.8),
-        size = 5.0 + rng.nextDouble() * 7.0,
-        rotation = rng.nextDouble() * math.pi * 2,
-        rotationSpeed = (rng.nextDouble() - 0.5) * 8,
-        color = _ConfettiEntryState._colors[
-            rng.nextInt(_ConfettiEntryState._colors.length)],
-        isRect = rng.nextBool(),
-        delay = rng.nextDouble() * 0.2;
+    : x = rng.nextDouble(),
+      vx = (rng.nextDouble() - 0.5) * 0.6,
+      vy = -(0.4 + rng.nextDouble() * 0.8),
+      size = 5.0 + rng.nextDouble() * 7.0,
+      rotation = rng.nextDouble() * math.pi * 2,
+      rotationSpeed = (rng.nextDouble() - 0.5) * 8,
+      color = _ConfettiEntryState
+          ._colors[rng.nextInt(_ConfettiEntryState._colors.length)],
+      isRect = rng.nextBool(),
+      delay = rng.nextDouble() * 0.2;
 
-  final double x;       // horizontal start (0–1)
-  final double vx;      // horizontal velocity
-  final double vy;      // vertical velocity (negative = upward)
+  final double x; // horizontal start (0–1)
+  final double vx; // horizontal velocity
+  final double vy; // vertical velocity (negative = upward)
   final double size;
   final double rotation;
   final double rotationSpeed;
   final Color color;
   final bool isRect;
-  final double delay;   // 0–0.2 stagger
+  final double delay; // 0–0.2 stagger
 }
 
 // ── Painter ───────────────────────────────────────────────────────────────────
@@ -137,7 +138,8 @@ class _ConfettiPainter extends CustomPainter {
 
       // Physics: position
       final px = p.x * size.width + p.vx * t * size.width;
-      final py = (p.vy * t + 0.5 * _gravity * t * t) * size.height + size.height * 0.1;
+      final py =
+          (p.vy * t + 0.5 * _gravity * t * t) * size.height + size.height * 0.1;
 
       // Fade out in last 30%
       final alpha = t < 0.7 ? 1.0 : (1.0 - (t - 0.7) / 0.3).clamp(0.0, 1.0);
@@ -151,7 +153,10 @@ class _ConfettiPainter extends CustomPainter {
       if (p.isRect) {
         canvas.drawRect(
           Rect.fromCenter(
-              center: Offset.zero, width: p.size, height: p.size * 0.5),
+            center: Offset.zero,
+            width: p.size,
+            height: p.size * 0.5,
+          ),
           paint,
         );
       } else {

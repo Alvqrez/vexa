@@ -6,25 +6,30 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../home/presentation/providers/home_provider.dart';
 import '../../../../core/providers/isar_provider.dart';
 import '../../../../core/data/isar_service.dart';
+import '../../../../core/money/cash_money.dart';
 
 // ── Isar converters ───────────────────────────────────────────────────────────
 
-IsarBudgetItem _budgetToIsar(BudgetItem b) => IsarBudgetItem()
-  ..budgetId = b.id
-  ..name = b.name
-  ..iconCodePoint = b.icon.codePoint
-  ..colorValue = b.color.toARGB32()
-  ..limit = b.limit
-  ..categoryStr = b.category;
+IsarBudgetItem _budgetToIsar(BudgetItem b) {
+  final cents = toCents(b.limit);
+  return IsarBudgetItem()
+    ..budgetId = b.id
+    ..name = b.name
+    ..iconCodePoint = b.icon.codePoint
+    ..colorValue = b.color.toARGB32()
+    ..limit = fromCents(cents)
+    ..limitCents = cents
+    ..categoryStr = b.category;
+}
 
 BudgetItem _isarToBudget(IsarBudgetItem ib) => BudgetItem(
-      id: ib.budgetId,
-      name: ib.name,
-      icon: IconData(ib.iconCodePoint, fontFamily: 'MaterialIcons'),
-      color: Color(ib.colorValue),
-      limit: ib.limit,
-      category: ib.categoryStr,
-    );
+  id: ib.budgetId,
+  name: ib.name,
+  icon: IconData(ib.iconCodePoint, fontFamily: 'MaterialIcons'),
+  color: Color(ib.colorValue),
+  limit: fromCents(ib.limitCents ?? toCentsLenient(ib.limit)),
+  category: ib.categoryStr,
+);
 
 // ── Budget item model ─────────────────────────────────────────────────────────
 
@@ -42,6 +47,7 @@ class BudgetItem {
   final String name;
   final IconData icon;
   final Color color;
+
   /// If non-null, spent amount is drawn from matching transactions (WalletCategory ID).
   final String? category;
   final double limit;
@@ -53,15 +59,14 @@ class BudgetItem {
     String? category,
     bool clearCategory = false,
     double? limit,
-  }) =>
-      BudgetItem(
-        id: id,
-        name: name ?? this.name,
-        icon: icon ?? this.icon,
-        color: color ?? this.color,
-        category: clearCategory ? null : (category ?? this.category),
-        limit: limit ?? this.limit,
-      );
+  }) => BudgetItem(
+    id: id,
+    name: name ?? this.name,
+    icon: icon ?? this.icon,
+    color: color ?? this.color,
+    category: clearCategory ? null : (category ?? this.category),
+    limit: limit ?? this.limit,
+  );
 }
 
 // ── Budget item with real spent amount ────────────────────────────────────────
@@ -74,12 +79,17 @@ class BudgetItemWithSpent {
 
   double get ratio {
     if (item.limit <= 0) return 0.0; // Protect against zero/negative limits
-    return (spent / item.limit).clamp(0.0, 1.0);
+    return (cashRatio(spent, item.limit) ?? 0.0).clamp(0.0, 1.0);
   }
+
+  /// Exact in cents (was a raw double subtraction: 200 − 150.10 gave
+  /// 49.900000000000006).
   double get remaining {
     if (item.limit <= 0) return 0.0;
-    return (item.limit - spent).clamp(0.0, double.infinity);
+    final r = subtractCash(item.limit, spent);
+    return r < 0 ? 0.0 : r;
   }
+
   bool get isWarning => item.limit > 0 && ratio >= 0.80;
   bool get isOver => item.limit > 0 && spent > item.limit;
 }
@@ -104,22 +114,23 @@ class BudgetNotifier extends StateNotifier<List<BudgetItem>> {
   }
 
   Future<void> _persistAll() => _isar.writeTxn(() async {
-        await _isar.isarBudgetItems.clear();
-        await _isar.isarBudgetItems
-            .putAll(state.map(_budgetToIsar).toList());
-      });
+    await _isar.isarBudgetItems.clear();
+    await _isar.isarBudgetItems.putAll(state.map(_budgetToIsar).toList());
+  });
 
-
-  Future<void> add(BudgetItem item) async {
+  Future<void> add(BudgetItem input) async {
+    final item = input.copyWith(limit: roundCash(input.limit));
     _isLoaded = true;
     state = [...state, item];
     await _isar.writeTxn(() => _isar.isarBudgetItems.put(_budgetToIsar(item)));
   }
 
-  Future<void> update(BudgetItem item) async {
+  Future<void> update(BudgetItem input) async {
+    final item = input.copyWith(limit: roundCash(input.limit));
     _isLoaded = true;
     state = [
-      for (final b in state) if (b.id == item.id) item else b,
+      for (final b in state)
+        if (b.id == item.id) item else b,
     ];
     await _persistAll();
   }
@@ -128,7 +139,7 @@ class BudgetNotifier extends StateNotifier<List<BudgetItem>> {
     _isLoaded = true;
     state = [
       for (final b in state)
-        if (b.id == id) b.copyWith(limit: newLimit) else b,
+        if (b.id == id) b.copyWith(limit: roundCash(newLimit)) else b,
     ];
     await _persistAll();
   }
@@ -197,8 +208,7 @@ class BudgetNotifier extends StateNotifier<List<BudgetItem>> {
   }
 }
 
-final budgetProvider =
-    StateNotifierProvider<BudgetNotifier, List<BudgetItem>>(
+final budgetProvider = StateNotifierProvider<BudgetNotifier, List<BudgetItem>>(
   (ref) => BudgetNotifier(ref.watch(isarProvider)),
 );
 
@@ -208,25 +218,23 @@ final budgetWithSpentProvider = Provider<List<BudgetItemWithSpent>>((ref) {
   final items = ref.watch(budgetProvider);
   final breakdown = ref.watch(categoryBreakdownProvider);
   return items.map((item) {
-    final spent =
-        item.category != null ? (breakdown[item.category] ?? 0.0) : 0.0;
+    final spent = item.category != null
+        ? (breakdown[item.category] ?? 0.0)
+        : 0.0;
     return BudgetItemWithSpent(item: item, spent: spent);
   }).toList();
 });
 
 /// Total budget limit across all categories.
 final totalBudgetLimitProvider = Provider<double>((ref) {
-  return ref
-      .watch(budgetProvider)
-      .where((b) => b.limit > 0)
-      .fold(0.0, (sum, b) => sum + b.limit);
+  return sumCash(
+    ref.watch(budgetProvider).where((b) => b.limit > 0).map((b) => b.limit),
+  );
 });
 
 /// Total spent this month across all budget categories.
 final totalBudgetSpentProvider = Provider<double>((ref) {
-  return ref
-      .watch(budgetWithSpentProvider)
-      .fold(0.0, (sum, b) => sum + b.spent);
+  return sumCash(ref.watch(budgetWithSpentProvider).map((b) => b.spent));
 });
 
 /// Accurate spending ratio: total monthly expenses / total budget limit.

@@ -7,6 +7,8 @@ import '../../../../core/theme/vexa_colors_ext.dart';
 import '../../../../core/constants/app_spacing.dart';
 import '../../../../core/services/local_auth_service.dart';
 import '../../../shell/presentation/pages/main_shell.dart';
+import '../../../../core/providers/settings_provider.dart';
+import '../../../../shared/design_system/vx_components.dart';
 
 class LockScreenPage extends StatefulWidget {
   const LockScreenPage({super.key});
@@ -45,9 +47,10 @@ class _LockScreenPageState extends State<LockScreenPage>
       vsync: this,
       duration: const Duration(milliseconds: 400),
     );
-    _shakeAnim = Tween<double>(begin: 0, end: 1).animate(
-      CurvedAnimation(parent: _shakeCtrl, curve: Curves.elasticIn),
-    );
+    _shakeAnim = Tween<double>(
+      begin: 0,
+      end: 1,
+    ).animate(CurvedAnimation(parent: _shakeCtrl, curve: Curves.elasticIn));
     _init();
   }
 
@@ -153,216 +156,181 @@ class _LockScreenPageState extends State<LockScreenPage>
     );
   }
 
+  double _shakeOffset(double amplitude) {
+    final t = _shakeAnim.value;
+    return amplitude * (t < 0.5 ? t * 2 : (1 - t) * 2) * (_error ? -1 : 1);
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     if (_loading) {
       return Scaffold(
         backgroundColor: c.background,
-        body: const Center(child: CircularProgressIndicator()),
+        body: const Stack(
+          children: [
+            VxPageBackground(),
+            Center(child: CircularProgressIndicator()),
+          ],
+        ),
       );
     }
 
+    final remaining = _maxAttempts - _failedAttempts;
+    final status = _isLockedOut
+        ? 'Demasiados intentos. Espera $_lockSecondsLeft s'
+        : _error
+        ? (_usePassword
+              ? 'Contraseña incorrecta'
+              : 'PIN incorrecto. $remaining intento${remaining == 1 ? '' : 's'} restante${remaining == 1 ? '' : 's'}')
+        : 'Vexa está protegida';
+
     return Scaffold(
       backgroundColor: c.background,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.screenPadding),
-          child: Column(
-            children: [
-              const Spacer(),
-              // Logo
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  color: AppColors.emeraldSurface,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                      color: AppColors.emeraldGlow, width: 0.5),
+      body: Stack(
+        children: [
+          const VxPageBackground(),
+          SafeArea(
+            child: LayoutBuilder(
+              builder: (context, box) => SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.screenPadding,
                 ),
-                child: const Icon(Icons.lock_outline_rounded,
-                    color: AppColors.emerald, size: 28),
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              Text(
-                _usePassword ? 'Introduce tu contraseña' : 'Introduce tu PIN',
-                style: AppTypography.headingS.copyWith(color: c.textPrimary),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                _isLockedOut
-                    ? 'Demasiados intentos. Espera $_lockSecondsLeft s'
-                    : _error
-                        ? (_usePassword
-                            ? 'Contraseña incorrecta'
-                            : 'PIN incorrecto. ${_maxAttempts - _failedAttempts} intento${(_maxAttempts - _failedAttempts) == 1 ? '' : 's'} restante${(_maxAttempts - _failedAttempts) == 1 ? '' : 's'}')
-                        : 'Vexa está protegida',
-                style: AppTypography.labelM.copyWith(
-                  color: _isLockedOut || _error
-                      ? AppColors.negative
-                      : c.textTertiary,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: AppSpacing.xxl),
-
-              if (_usePassword) ...[
-                // Password field
-                AnimatedBuilder(
-                  animation: _shakeAnim,
-                  builder: (_, child) => Transform.translate(
-                    offset: Offset(
-                        8 * (_shakeAnim.value < 0.5
-                            ? _shakeAnim.value
-                            : 1 - _shakeAnim.value) *
-                            (_error ? -1 : 1),
-                        0),
-                    child: child,
-                  ),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: c.glass,
-                      borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-                      border: Border.all(
-                        color: _error
-                            ? AppColors.negative.withValues(alpha: 0.4)
-                            : c.glassBorder,
-                        width: _error ? 1.5 : 0.5,
-                      ),
-                    ),
-                    child: TextField(
-                      controller: _passCtrl,
-                      obscureText: _obscure,
-                      autofocus: true,
-                      style: AppTypography.bodyM.copyWith(color: c.textPrimary),
-                      onSubmitted: (_) => _verifyPassword(),
-                      decoration: InputDecoration(
-                        hintText: 'Contraseña',
-                        hintStyle: AppTypography.bodyM
-                            .copyWith(color: c.textTertiary),
-                        prefixIcon: Icon(Icons.lock_outline_rounded,
-                            size: 18, color: c.textTertiary),
-                        suffixIcon: GestureDetector(
-                          onTap: () =>
-                              setState(() => _obscure = !_obscure),
-                          child: Icon(
-                            _obscure
-                                ? Icons.visibility_off_outlined
-                                : Icons.visibility_outlined,
-                            size: 18,
-                            color: c.textTertiary,
-                          ),
-                        ),
-                        border: InputBorder.none,
-                        contentPadding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.lg,
-                            vertical: AppSpacing.md),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.xl),
-                GestureDetector(
-                  onTap: _isLockedOut ? null : _verifyPassword,
-                  child: Container(
-                    width: double.infinity,
-                    padding:
-                        const EdgeInsets.symmetric(vertical: AppSpacing.md),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                          colors: _isLockedOut
-                              ? [c.glass, c.glass]
-                              : [AppColors.emerald, AppColors.emeraldDim]),
-                      borderRadius:
-                          BorderRadius.circular(AppSpacing.cardRadius),
-                    ),
-                    child: Text('Entrar',
-                        textAlign: TextAlign.center,
-                        style: AppTypography.labelL.copyWith(
-                          color: _isLockedOut
-                              ? c.textTertiary
-                              : AppColors.textInverse,
-                          fontWeight: FontWeight.w700,
-                        )),
-                  ),
-                ),
-              ] else ...[
-                // PIN dots
-                AnimatedBuilder(
-                  animation: _shakeAnim,
-                  builder: (_, child) => Transform.translate(
-                    offset: Offset(
-                        12 *
-                            (_shakeAnim.value < 0.5
-                                ? _shakeAnim.value * 2
-                                : (1 - _shakeAnim.value) * 2) *
-                            (_error ? -1 : 1),
-                        0),
-                    child: child,
-                  ),
-                  child: Row(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: box.maxHeight),
+                  child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
-                    children: List.generate(4, (i) {
-                      final filled = i < _digits.length;
-                      return Padding(
-                        padding:
-                            const EdgeInsets.symmetric(horizontal: 12),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 150),
-                          width: 16,
-                          height: 16,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: filled
-                                ? (_error
-                                    ? AppColors.negative
-                                    : AppColors.emerald)
-                                : c.glass,
-                            border: Border.all(
-                              color: filled
-                                  ? Colors.transparent
-                                  : c.glassBorderStrong,
-                              width: 1.5,
+                    children: [
+                      const SizedBox(height: AppSpacing.xl),
+                      const VxLogoMark(
+                        size: 76,
+                        icon: Icons.lock_outline_rounded,
+                      ),
+                      const SizedBox(height: AppSpacing.xl),
+                      Text(
+                        _usePassword
+                            ? 'Introduce tu contraseña'
+                            : 'Introduce tu PIN',
+                        style: AppTypography.headingM.copyWith(
+                          color: c.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        status,
+                        style: AppTypography.labelM.copyWith(
+                          color: _isLockedOut || _error
+                              ? AppColors.negative
+                              : c.textSecondary,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: AppSpacing.xxl),
+
+                      if (_usePassword) ...[
+                        AnimatedBuilder(
+                          animation: _shakeAnim,
+                          builder: (_, child) => Transform.translate(
+                            offset: Offset(_shakeOffset(8), 0),
+                            child: child,
+                          ),
+                          child: VxGlass(
+                            padding: EdgeInsets.zero,
+                            tint: _error ? AppColors.negative : null,
+                            child: VxGlassField(
+                              controller: _passCtrl,
+                              hint: 'Contraseña',
+                              icon: Icons.lock_outline_rounded,
+                              obscure: _obscure,
+                              autofocus: true,
+                              error: _error,
+                              onToggleObscure: () =>
+                                  setState(() => _obscure = !_obscure),
+                              onSubmitted: (_) => _verifyPassword(),
                             ),
                           ),
                         ),
-                      );
-                    }),
+                        const SizedBox(height: AppSpacing.xl),
+                        VxPillButton(
+                          label: 'Entrar',
+                          onTap: _isLockedOut ? null : _verifyPassword,
+                        ),
+                      ] else ...[
+                        AnimatedBuilder(
+                          animation: _shakeAnim,
+                          builder: (_, child) => Transform.translate(
+                            offset: Offset(_shakeOffset(12), 0),
+                            child: child,
+                          ),
+                          child: Semantics(
+                            label: '${_digits.length} de 4 dígitos',
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: List.generate(4, (i) {
+                                final filled = i < _digits.length;
+                                return Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 11,
+                                  ),
+                                  child: AnimatedContainer(
+                                    duration: AppMotion.enabled
+                                        ? const Duration(milliseconds: 150)
+                                        : Duration.zero,
+                                    width: 14,
+                                    height: 14,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: filled
+                                          ? (_error
+                                                ? AppColors.negative
+                                                : c.textPrimary)
+                                          : Colors.transparent,
+                                      border: Border.all(
+                                        color: filled
+                                            ? Colors.transparent
+                                            : c.ink(0.35),
+                                        width: 1.5,
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              }),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.xxl),
+                        _Keypad(
+                          onDigit: _addDigit,
+                          onDelete: _removeDigit,
+                          enabled: !_isLockedOut,
+                        ),
+                      ],
+
+                      const SizedBox(height: AppSpacing.lg),
+                      if (_hasPinEnabled && _hasPasswordEnabled)
+                        TextButton(
+                          onPressed: () => setState(() {
+                            _usePassword = !_usePassword;
+                            _digits.clear();
+                            _error = false;
+                            _passCtrl.clear();
+                          }),
+                          child: Text(
+                            _usePassword ? 'Usar PIN' : 'Usar contraseña',
+                            style: AppTypography.labelL.copyWith(
+                              color: c.textSecondary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      const SizedBox(height: AppSpacing.xl),
+                    ],
                   ),
                 ),
-                const SizedBox(height: AppSpacing.xxl),
-
-                // Numeric keypad
-                _Keypad(
-                  onDigit: _addDigit,
-                  onDelete: _removeDigit,
-                ),
-              ],
-
-              const SizedBox(height: AppSpacing.xl),
-
-              // Switch mode
-              if (_hasPinEnabled && _hasPasswordEnabled)
-                GestureDetector(
-                  onTap: () => setState(() {
-                    _usePassword = !_usePassword;
-                    _digits.clear();
-                    _error = false;
-                    _passCtrl.clear();
-                  }),
-                  child: Text(
-                    _usePassword ? 'Usar PIN' : 'Usar contraseña',
-                    style: AppTypography.labelM
-                        .copyWith(color: AppColors.petroleum),
-                  ),
-                ),
-
-              const Spacer(),
-            ],
+              ),
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -371,50 +339,56 @@ class _LockScreenPageState extends State<LockScreenPage>
 // ── Keypad ────────────────────────────────────────────────────────────────────
 
 class _Keypad extends StatelessWidget {
-  const _Keypad({required this.onDigit, required this.onDelete});
+  const _Keypad({
+    required this.onDigit,
+    required this.onDelete,
+    required this.enabled,
+  });
   final ValueChanged<String> onDigit;
   final VoidCallback onDelete;
+  final bool enabled;
+
+  static const _gap = AppSpacing.lg;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    Widget row(List<String> keys) => Row(
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        _KeyRow(keys: const ['1', '2', '3'], onDigit: onDigit),
-        const SizedBox(height: AppSpacing.md),
-        _KeyRow(keys: const ['4', '5', '6'], onDigit: onDigit),
-        const SizedBox(height: AppSpacing.md),
-        _KeyRow(keys: const ['7', '8', '9'], onDigit: onDigit),
-        const SizedBox(height: AppSpacing.md),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const SizedBox(width: 72),
-            const SizedBox(width: AppSpacing.md),
-            _KeyButton(label: '0', onTap: () => onDigit('0')),
-            const SizedBox(width: AppSpacing.md),
-            _DeleteButton(onDelete: onDelete),
-          ],
-        ),
+        for (var i = 0; i < keys.length; i++) ...[
+          if (i > 0) const SizedBox(width: _gap),
+          _KeyButton(
+            label: keys[i],
+            onTap: enabled ? () => onDigit(keys[i]) : null,
+          ),
+        ],
       ],
     );
-  }
-}
-
-class _KeyRow extends StatelessWidget {
-  const _KeyRow({required this.keys, required this.onDigit});
-  final List<String> keys;
-  final ValueChanged<String> onDigit;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: keys
-          .expand((k) => [
-                _KeyButton(label: k, onTap: () => onDigit(k)),
-                if (k != keys.last) const SizedBox(width: AppSpacing.md),
-              ])
-          .toList(),
+    return Opacity(
+      opacity: enabled ? 1 : 0.45,
+      child: Column(
+        children: [
+          row(const ['1', '2', '3']),
+          const SizedBox(height: AppSpacing.md),
+          row(const ['4', '5', '6']),
+          const SizedBox(height: AppSpacing.md),
+          row(const ['7', '8', '9']),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const SizedBox(width: _KeyButton.size),
+              const SizedBox(width: _gap),
+              _KeyButton(
+                label: '0',
+                onTap: enabled ? () => onDigit('0') : null,
+              ),
+              const SizedBox(width: _gap),
+              _DeleteButton(onDelete: enabled ? onDelete : null),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -422,27 +396,30 @@ class _KeyRow extends StatelessWidget {
 class _KeyButton extends StatelessWidget {
   const _KeyButton({required this.label, required this.onTap});
   final String label;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+
+  static const double size = 74;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return GestureDetector(
+    return VxPressable(
+      semanticLabel: label,
       onTap: onTap,
-      child: Container(
-        width: 72,
-        height: 72,
-        decoration: BoxDecoration(
-          color: c.card,
-          shape: BoxShape.circle,
-          border: Border.all(color: c.glassBorder, width: 0.5),
-        ),
-        child: Center(
-          child: Text(
-            label,
-            style: AppTypography.headingS.copyWith(
-              color: c.textPrimary,
-              fontSize: 24,
+      child: VxGlass(
+        role: VxGlassRole.control,
+        shape: BoxShape.circle,
+        shadow: false,
+        child: SizedBox.square(
+          dimension: size,
+          child: Center(
+            child: Text(
+              label,
+              style: AppTypography.headingM.copyWith(
+                color: c.textPrimary,
+                fontSize: 28,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
         ),
@@ -453,19 +430,21 @@ class _KeyButton extends StatelessWidget {
 
 class _DeleteButton extends StatelessWidget {
   const _DeleteButton({required this.onDelete});
-  final VoidCallback onDelete;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return VxPressable(
+      semanticLabel: 'Borrar dígito',
       onTap: onDelete,
-      child: Container(
-        width: 72,
-        height: 72,
-        decoration: const BoxDecoration(shape: BoxShape.circle),
+      child: SizedBox.square(
+        dimension: _KeyButton.size,
         child: Center(
-          child: Icon(Icons.backspace_outlined,
-              size: 22, color: context.colors.textSecondary),
+          child: Icon(
+            Icons.backspace_outlined,
+            size: 24,
+            color: context.colors.textSecondary,
+          ),
         ),
       ),
     );

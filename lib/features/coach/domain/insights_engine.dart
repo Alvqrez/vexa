@@ -37,8 +37,7 @@ class InsightsEngine {
     this.nowOverride,
   }) : _byMonth = _buildMonthMap(transactions);
 
-  static Map<String, List<Transaction>> _buildMonthMap(
-      List<Transaction> txs) {
+  static Map<String, List<Transaction>> _buildMonthMap(List<Transaction> txs) {
     final map = <String, List<Transaction>>{};
     for (final t in txs) {
       final key = '${t.date.year}-${t.date.month}';
@@ -65,13 +64,15 @@ class InsightsEngine {
   Iterable<Transaction> _inMonth(int year, int month) =>
       _byMonth['$year-$month'] ?? const [];
 
-  double _expensesOf(int year, int month) => _inMonth(year, month)
-      .where((t) => !t.isIncome)
-      .fold(0.0, (s, t) => s + t.amount);
+  double _expensesOf(int year, int month) => _inMonth(
+    year,
+    month,
+  ).where((t) => !t.isIncome).fold(0.0, (s, t) => s + t.amount);
 
-  double _incomeOf(int year, int month) => _inMonth(year, month)
-      .where((t) => t.isIncome)
-      .fold(0.0, (s, t) => s + t.amount);
+  double _incomeOf(int year, int month) => _inMonth(
+    year,
+    month,
+  ).where((t) => t.isIncome).fold(0.0, (s, t) => s + t.amount);
 
   (int year, int month) _monthsAgo(int n) {
     var y = now.year;
@@ -107,10 +108,14 @@ class InsightsEngine {
     final current = <String, double>{};
     final previous = <String, double>{};
     for (final t in _inMonth(now.year, now.month)) {
-      if (!t.isIncome) current[t.category] = (current[t.category] ?? 0) + t.amount;
+      if (!t.isIncome) {
+        current[t.category] = (current[t.category] ?? 0) + t.amount;
+      }
     }
     for (final t in _inMonth(py, pm)) {
-      if (!t.isIncome) previous[t.category] = (previous[t.category] ?? 0) + t.amount;
+      if (!t.isIncome) {
+        previous[t.category] = (previous[t.category] ?? 0) + t.amount;
+      }
     }
     if (previous.isEmpty || current.isEmpty) return [];
 
@@ -135,14 +140,12 @@ class InsightsEngine {
       CoachInsight(
         icon: cat.icon,
         color: rising ? AppColors.negative : AppColors.positive,
-        title: rising
-            ? '${cat.name} subió $pct%'
-            : '${cat.name} bajó $pct%',
+        title: rising ? '${cat.name} subió $pct%' : '${cat.name} bajó $pct%',
         body: rising
             ? 'Tu gasto en ${cat.name.toLowerCase()} aumentó $pct% respecto al mes pasado '
-                '(${_fmt(previous[topCat] ?? 0)} → ${_fmt(current[topCat] ?? 0)}). Revisa qué cambió.'
+                  '(${_fmt(previous[topCat] ?? 0)} → ${_fmt(current[topCat] ?? 0)}). Revisa qué cambió.'
             : 'Tu gasto en ${cat.name.toLowerCase()} bajó $pct% respecto al mes pasado '
-                '(${_fmt(previous[topCat] ?? 0)} → ${_fmt(current[topCat] ?? 0)}). Buen trabajo.',
+                  '(${_fmt(previous[topCat] ?? 0)} → ${_fmt(current[topCat] ?? 0)}). Buen trabajo.',
         type: rising ? InsightType.warning : InsightType.positive,
         priority: 80 + pct.clamp(0, 19),
       ),
@@ -174,15 +177,22 @@ class InsightsEngine {
     if (share < 0.25) return []; // no hay un día claramente dominante
 
     const dayNames = [
-      '', 'Los lunes', 'Los martes', 'Los miércoles', 'Los jueves',
-      'Los viernes', 'Los sábados', 'Los domingos',
+      '',
+      'Los lunes',
+      'Los martes',
+      'Los miércoles',
+      'Los jueves',
+      'Los viernes',
+      'Los sábados',
+      'Los domingos',
     ];
     return [
       CoachInsight(
         icon: Icons.calendar_view_week_rounded,
         color: AppColors.catEntertainment,
         title: '${dayNames[maxDay]} son tu día más costoso',
-        body: 'En los últimos 2 meses, el ${(share * 100).round()}% de tu gasto '
+        body:
+            'En los últimos 2 meses, el ${(share * 100).round()}% de tu gasto '
             'ocurre ese día (${_fmt(byDay[maxDay])}). Saberlo es la mitad de controlarlo.',
         type: InsightType.neutral,
         priority: 60 + (share * 20).round(),
@@ -222,7 +232,8 @@ class InsightsEngine {
         icon: Icons.emoji_events_rounded,
         color: AppColors.emerald,
         title: 'Tu mejor mes en ${monthsBeaten + 1} meses',
-        body: 'Este mes llevas ${_fmt(currentNet)} de balance positivo — '
+        body:
+            'Este mes llevas ${_fmt(currentNet)} de balance positivo — '
             'el mejor resultado de los últimos ${monthsBeaten + 1} meses. Mantén el ritmo.',
         type: InsightType.positive,
         priority: 85,
@@ -255,7 +266,8 @@ class InsightsEngine {
         title: rising
             ? 'Tu gasto diario subió $pct%'
             : 'Tu gasto diario bajó $pct%',
-        body: 'Promedias ${_fmt(curAvg)}/día este mes vs ${_fmt(prevAvg)}/día '
+        body:
+            'Promedias ${_fmt(curAvg)}/día este mes vs ${_fmt(prevAvg)}/día '
             'el mes pasado. ${rising ? 'A este ritmo gastarás ${_fmt(curAvg * 30)} en 30 días.' : 'Eso equivale a ${_fmt((prevAvg - curAvg) * 30)} menos al mes.'}',
         type: rising ? InsightType.warning : InsightType.positive,
         priority: 70 + pct.clamp(0, 15),
@@ -285,7 +297,8 @@ class InsightsEngine {
         icon: cat.icon,
         color: cat.color,
         title: '${cat.name} concentra el ${(share * 100).round()}% de tu gasto',
-        body: 'Llevas ${_fmt(top.value)} este mes. Reducir solo un 10% '
+        body:
+            'Llevas ${_fmt(top.value)} este mes. Reducir solo un 10% '
             '(${_fmt(reduction)}) te daría ${_fmt(reduction * 12)} extra al año.',
         type: InsightType.neutral,
         priority: 55 + (share * 20).round(),
@@ -306,10 +319,9 @@ class InsightsEngine {
     final median = amounts[amounts.length ~/ 2];
     if (median <= 0) return [];
 
-    final outliers = recent
-        .where((t) => t.amount > median * 4 && t.amount > 100)
-        .toList()
-      ..sort((a, b) => b.amount.compareTo(a.amount));
+    final outliers =
+        recent.where((t) => t.amount > median * 4 && t.amount > 100).toList()
+          ..sort((a, b) => b.amount.compareTo(a.amount));
     if (outliers.isEmpty) return [];
 
     final top = outliers.first;
@@ -319,7 +331,8 @@ class InsightsEngine {
         icon: Icons.warning_amber_rounded,
         color: AppColors.warning,
         title: 'Gasto atípico detectado',
-        body: '"${top.merchant}" (${_fmt(top.amount)}) fue ${times}x tu gasto '
+        body:
+            '"${top.merchant}" (${_fmt(top.amount)}) fue ${times}x tu gasto '
             'típico de los últimos 30 días. Si fue planeado, perfecto — '
             'si no, vale la pena revisarlo.',
         type: InsightType.warning,
@@ -352,7 +365,8 @@ class InsightsEngine {
         icon: Icons.weekend_outlined,
         color: AppColors.catShopping,
         title: 'El ${(share * 100).round()}% de tu gasto es en fin de semana',
-        body: 'Sábado y domingo concentran ${_fmt(weekend)} de tus últimos '
+        body:
+            'Sábado y domingo concentran ${_fmt(weekend)} de tus últimos '
             '2 meses. Planear esos días con un límite te daría el mayor ahorro.',
         type: InsightType.neutral,
         priority: 58,
@@ -372,14 +386,15 @@ class InsightsEngine {
     final spendingProgress = expenses / income;
     if (spendingProgress <= monthProgress + 0.15) return [];
 
-    final daysAhead =
-        ((spendingProgress - monthProgress) * daysInMonth).round();
+    final daysAhead = ((spendingProgress - monthProgress) * daysInMonth)
+        .round();
     return [
       CoachInsight(
         icon: Icons.speed_rounded,
         color: AppColors.negative,
         title: 'Gastas más rápido de lo que avanza el mes',
-        body: 'Llevas el ${(spendingProgress * 100).round()}% del ingreso '
+        body:
+            'Llevas el ${(spendingProgress * 100).round()}% del ingreso '
             'gastado con solo el ${(monthProgress * 100).round()}% del mes. '
             'Vas $daysAhead días adelantado — frena compras no esenciales.',
         type: InsightType.warning,
@@ -407,7 +422,8 @@ class InsightsEngine {
           icon: Icons.calendar_today_rounded,
           color: AppColors.positive,
           title: 'Cerrarás el mes con ${_fmt(balance)}',
-          body: 'Con ${_fmt(dailyAvg)}/día de gasto promedio y tus ingresos de '
+          body:
+              'Con ${_fmt(dailyAvg)}/día de gasto promedio y tus ingresos de '
               '${_fmt(income)}, terminarás el mes con saldo a favor.',
           type: InsightType.positive,
           priority: 75,
@@ -421,7 +437,8 @@ class InsightsEngine {
           icon: Icons.running_with_errors_rounded,
           color: AppColors.negative,
           title: 'Proyección: ${_fmt(overrun)} en rojo',
-          body: 'A ${_fmt(dailyAvg)}/día gastarás más de lo que ganas este mes. '
+          body:
+              'A ${_fmt(dailyAvg)}/día gastarás más de lo que ganas este mes. '
               'Recortar ${_fmt(dailyAvg * 0.15)}/día te deja en equilibrio.',
           type: InsightType.warning,
           priority: 92,
@@ -444,7 +461,8 @@ class InsightsEngine {
           icon: Icons.check_circle_outline_rounded,
           color: AppColors.positive,
           title: 'Objetivo de ahorro cumplido',
-          body: 'Ahorraste ${_fmt(monthlySavings)} '
+          body:
+              'Ahorraste ${_fmt(monthlySavings)} '
               '(${(monthlySavings / income * 100).round()}% de tus ingresos). '
               'Superaste el 20% recomendado.',
           type: InsightType.positive,
@@ -458,7 +476,8 @@ class InsightsEngine {
           icon: Icons.savings_rounded,
           color: AppColors.warning,
           title: 'Aún no ahorras este mes',
-          body: 'Transfiere ${_fmt(target)} (20% de tus ingresos) a tu cuenta '
+          body:
+              'Transfiere ${_fmt(target)} (20% de tus ingresos) a tu cuenta '
               'de Ahorro. El mejor momento es el día de cobro.',
           type: InsightType.warning,
           priority: 62,
@@ -471,7 +490,8 @@ class InsightsEngine {
         icon: Icons.savings_rounded,
         color: AppColors.petroleum,
         title: 'Te faltan ${_fmt(missing)} para el 20%',
-        body: 'Llevas ${_fmt(monthlySavings)} ahorrados. Una transferencia más '
+        body:
+            'Llevas ${_fmt(monthlySavings)} ahorrados. Una transferencia más '
             'de ${_fmt(missing)} y cumples el objetivo del mes.',
         type: InsightType.neutral,
         priority: 48,

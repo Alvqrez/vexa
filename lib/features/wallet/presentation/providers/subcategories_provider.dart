@@ -226,8 +226,9 @@ class SubcategoriesNotifier extends StateNotifier<List<Subcategory>> {
     ];
     state = [...state.where((s) => s.categoryId != categoryId), ...reordered];
     await _isar.writeTxn(
-      () => _isar.isarSubcategorys
-          .putAllBySubId(reordered.map(_subToIsar).toList()),
+      () => _isar.isarSubcategorys.putAllBySubId(
+        reordered.map(_subToIsar).toList(),
+      ),
     );
   }
 }

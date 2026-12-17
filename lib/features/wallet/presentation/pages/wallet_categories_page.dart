@@ -1,3 +1,5 @@
+import 'package:vexa_finance/shared/design_system/vx_components.dart';
+import '../../../../shared/design_system/vx_forms.dart';
 import 'package:flutter/material.dart';
 import 'package:vexa_finance/core/providers/settings_provider.dart';
 import 'package:vexa_finance/core/utils/haptics.dart';
@@ -15,9 +17,10 @@ import '../../domain/models/subcategory.dart';
 import '../providers/wallet_provider.dart';
 import '../providers/subcategories_provider.dart';
 import '../widgets/subcategory_form_sheet.dart';
+import '../../../../shared/widgets/drag_handle.dart';
 import '../../../../core/utils/id_gen.dart';
 
-const _kColorOptions = [
+final _kColorOptions = [
   AppColors.catFood,
   AppColors.catTransport,
   AppColors.catShopping,
@@ -28,8 +31,8 @@ const _kColorOptions = [
   AppColors.negative,
   AppColors.warning,
   Color(0xFFE91E63),
-  Color(0xFF9C27B0),
-  Color(0xFF3F51B5),
+  Color(0xFF00897B),
+  Color(0xFF8D6E63),
   AppColors.catOther,
 ];
 
@@ -44,7 +47,8 @@ class WalletCategoriesPage extends ConsumerStatefulWidget {
 class _WalletCategoriesPageState extends ConsumerState<WalletCategoriesPage>
     with TickerProviderStateMixin {
   late AnimationController _stagger;
-  late TabController _tabCtrl;
+  WalletCategoryType _type = WalletCategoryType.expense;
+  bool _ordering = false;
   late final List<CurvedAnimation> _fadeAnims;
   late final List<CurvedAnimation> _slideParents;
   late final List<Animation<Offset>> _slideAnims;
@@ -56,7 +60,6 @@ class _WalletCategoriesPageState extends ConsumerState<WalletCategoriesPage>
       vsync: this,
       duration: const Duration(milliseconds: 900),
     )..revealForward();
-    _tabCtrl = TabController(length: 2, vsync: this);
 
     _fadeAnims = List.generate(3, (i) {
       final start = (i / 3 * 0.5).clamp(0.0, 1.0);
@@ -76,15 +79,16 @@ class _WalletCategoriesPageState extends ConsumerState<WalletCategoriesPage>
     });
     _slideAnims = List.generate(
       3,
-      (i) => Tween<Offset>(begin: const Offset(0, 0.08), end: Offset.zero)
-          .animate(_slideParents[i]),
+      (i) => Tween<Offset>(
+        begin: const Offset(0, 0.08),
+        end: Offset.zero,
+      ).animate(_slideParents[i]),
     );
   }
 
   @override
   void dispose() {
     _stagger.dispose();
-    _tabCtrl.dispose();
     for (final a in _fadeAnims) {
       a.dispose();
     }
@@ -148,11 +152,15 @@ class _WalletCategoriesPageState extends ConsumerState<WalletCategoriesPage>
         ),
         title: Text(
           'Eliminar categoría',
-          style: AppTypography.headingS.copyWith(color: context.colors.textPrimary),
+          style: AppTypography.headingS.copyWith(
+            color: context.colors.textPrimary,
+          ),
         ),
         content: Text(
           '¿Eliminar "${cat.name}"? Sus subcategorías también se eliminarán.',
-          style: AppTypography.bodyM.copyWith(color: context.colors.textSecondary),
+          style: AppTypography.bodyM.copyWith(
+            color: context.colors.textSecondary,
+          ),
         ),
         actions: [
           TextButton(
@@ -181,6 +189,21 @@ class _WalletCategoriesPageState extends ConsumerState<WalletCategoriesPage>
     );
   }
 
+  void _openCategory(WalletCategory cat) {
+    Haptics.selectionClick();
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      useSafeArea: true,
+      builder: (_) => _CategorySheet(
+        categoryId: cat.id,
+        onEdit: _showEditSheet,
+        onDelete: _confirmDelete,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -191,45 +214,60 @@ class _WalletCategoriesPageState extends ConsumerState<WalletCategoriesPage>
           _CatBg(),
           SafeArea(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.screenPadding,
-                    AppSpacing.lg,
-                    AppSpacing.screenPadding,
-                    0,
+                _reveal(
+                  0,
+                  VxPageHeader(
+                    title: 'Categorías',
+                    trailing: VxCircleButton(
+                      icon: _ordering
+                          ? Icons.check_rounded
+                          : Icons.swap_vert_rounded,
+                      label: _ordering ? 'Listo' : 'Ordenar',
+                      onTap: () {
+                        Haptics.selectionClick();
+                        setState(() => _ordering = !_ordering);
+                      },
+                    ),
                   ),
-                  child: _reveal(0, _CatHeader()),
                 ),
-                const SizedBox(height: AppSpacing.xl),
+                const SizedBox(height: AppSpacing.sm),
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.screenPadding,
                   ),
-                  child: _reveal(1, _CatTabBar(controller: _tabCtrl)),
+                  child: _reveal(
+                    1,
+                    VxSegmented<WalletCategoryType>(
+                      segments: const [
+                        (WalletCategoryType.expense, 'Gastos'),
+                        (WalletCategoryType.income, 'Ingresos'),
+                      ],
+                      selected: _type,
+                      onChanged: (t) => setState(() => _type = t),
+                    ),
+                  ),
                 ),
-                const SizedBox(height: AppSpacing.xl),
+                const SizedBox(height: AppSpacing.lg),
                 Expanded(
                   child: _reveal(
                     2,
-                    TabBarView(
-                      controller: _tabCtrl,
-                      children: [
-                        _CategoryList(
-                          type: WalletCategoryType.expense,
-                          onAdd: () =>
-                              _showAddSheet(WalletCategoryType.expense),
-                          onEdit: _showEditSheet,
-                          onDelete: _confirmDelete,
-                        ),
-                        _CategoryList(
-                          type: WalletCategoryType.income,
-                          onAdd: () => _showAddSheet(WalletCategoryType.income),
-                          onEdit: _showEditSheet,
-                          onDelete: _confirmDelete,
-                        ),
-                      ],
+                    AnimatedSwitcher(
+                      duration: AppMotion.enabled
+                          ? const Duration(milliseconds: 220)
+                          : Duration.zero,
+                      child: _ordering
+                          ? _CategoryOrderList(
+                              key: ValueKey('order-${_type.name}'),
+                              type: _type,
+                            )
+                          : _CategoryGrid(
+                              key: ValueKey('grid-${_type.name}'),
+                              type: _type,
+                              onOpen: _openCategory,
+                              onAdd: () => _showAddSheet(_type),
+                            ),
                     ),
                   ),
                 ),
@@ -245,218 +283,228 @@ class _WalletCategoriesPageState extends ConsumerState<WalletCategoriesPage>
 // ── Background ────────────────────────────────────────────────────────────────
 
 class _CatBg extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Positioned.fill(
-      child: Stack(
-        children: [
-          Container(color: context.colors.background),
-          Positioned(
-            top: -60,
-            left: -80,
-            child: Container(
-              width: 260,
-              height: 260,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    AppColors.emerald.withValues(alpha: 0.08),
-                    Colors.transparent,
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── Header ────────────────────────────────────────────────────────────────────
-
-class _CatHeader extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        GestureDetector(
-          onTap: () => Navigator.of(context).pop(),
-          child: Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: context.colors.glass,
-              borderRadius: BorderRadius.circular(11),
-              border: Border.all(color: context.colors.glassBorder, width: 0.5),
-            ),
-            child: Icon(
-              Icons.arrow_back_rounded,
-              size: 18,
-              color: context.colors.textSecondary,
-            ),
-          ),
-        ),
-        const SizedBox(width: AppSpacing.md),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Categorías',
-              style: AppTypography.headingM.copyWith(
-                color: context.colors.textPrimary,
-              ),
-            ),
-            Text(
-              'Personaliza tus categorías',
-              style: AppTypography.labelM.copyWith(
-                color: context.colors.textTertiary,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-// ── Tab bar ───────────────────────────────────────────────────────────────────
-
-class _CatTabBar extends StatelessWidget {
-  const _CatTabBar({required this.controller});
-  final TabController controller;
+  const _CatBg();
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: context.colors.card,
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: context.colors.glassBorder, width: 0.5),
-      ),
-      child: TabBar(
-        controller: controller,
-        indicator: BoxDecoration(
-          color: AppColors.emeraldSurface,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: AppColors.emerald.withValues(alpha: 0.3),
-            width: 0.5,
-          ),
-        ),
-        indicatorSize: TabBarIndicatorSize.tab,
-        dividerColor: Colors.transparent,
-        labelStyle: AppTypography.labelM.copyWith(
-          fontWeight: FontWeight.w600,
-          fontSize: 13,
-        ),
-        unselectedLabelStyle: AppTypography.labelM.copyWith(fontSize: 13),
-        labelColor: AppColors.emerald,
-        unselectedLabelColor: context.colors.textTertiary,
-        tabs: const [
-          Tab(text: 'Gastos'),
-          Tab(text: 'Ingresos'),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => const VxPageBackground();
 }
 
-// ── Category list ─────────────────────────────────────────────────────────────
+// ── Grid ──────────────────────────────────────────────────────────────────────
 
-class _CategoryList extends ConsumerWidget {
-  const _CategoryList({
+class _CategoryGrid extends ConsumerWidget {
+  const _CategoryGrid({
+    super.key,
     required this.type,
+    required this.onOpen,
     required this.onAdd,
-    required this.onEdit,
-    required this.onDelete,
   });
   final WalletCategoryType type;
+  final ValueChanged<WalletCategory> onOpen;
   final VoidCallback onAdd;
-  final ValueChanged<WalletCategory> onEdit;
-  final ValueChanged<WalletCategory> onDelete;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cats = type == WalletCategoryType.expense
         ? ref.watch(expenseCategoriesProvider)
         : ref.watch(incomeCategoriesProvider);
-
-    return ReorderableListView.builder(
+    final subs = ref.watch(subcategoriesProvider);
+    return GridView.builder(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.screenPadding,
-        0,
+        AppSpacing.sm,
         AppSpacing.screenPadding,
         AppSpacing.xxxl,
       ),
-      onReorderItem: (oldIndex, newIndex) {
-        ref
-            .read(walletCategoriesProvider.notifier)
-            .reorder(oldIndex, newIndex, type);
-      },
-      footer: Padding(
-        padding: const EdgeInsets.only(top: AppSpacing.sm),
-        child: _AddCategoryButton(onTap: onAdd),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 3,
+        mainAxisSpacing: AppSpacing.lg,
+        crossAxisSpacing: AppSpacing.sm,
+        childAspectRatio: 0.92,
       ),
-      itemCount: cats.length,
+      itemCount: cats.length + 1,
       itemBuilder: (context, i) {
+        if (i == cats.length) {
+          return _GridCell(
+            icon: Icons.add_rounded,
+            color: AppColors.accent,
+            label: 'Nueva',
+            caption: 'categoría',
+            onTap: onAdd,
+          );
+        }
         final cat = cats[i];
-        return Padding(
-          key: ValueKey(cat.id),
-          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-          child: _CategoryTile(
-            category: cat,
-            onEdit: () => onEdit(cat),
-            onDelete: () => onDelete(cat),
-          ),
+        final n = subs.where((s) => s.categoryId == cat.id).length;
+        return _GridCell(
+          icon: cat.icon,
+          color: cat.color,
+          label: cat.name,
+          caption: n == 0
+              ? 'Sin subcategorías'
+              : '$n subcategoría${n == 1 ? '' : 's'}',
+          onTap: () => onOpen(cat),
         );
       },
     );
   }
 }
 
-// ── Category tile (desplegable con subcategorías) ─────────────────────────────
+class _GridCell extends StatelessWidget {
+  const _GridCell({
+    required this.icon,
+    required this.color,
+    required this.label,
+    required this.caption,
+    required this.onTap,
+  });
+  final IconData icon;
+  final Color color;
+  final String label;
+  final String caption;
+  final VoidCallback onTap;
 
-class _CategoryTile extends ConsumerStatefulWidget {
-  const _CategoryTile({
-    required this.category,
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return VxPressable(
+      onTap: onTap,
+      scale: 0.93,
+      semanticLabel: label,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          VxGlyph(icon, color: color, size: 62),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: AppTypography.labelL.copyWith(
+              color: c.textPrimary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            caption,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: AppTypography.labelS.copyWith(color: c.textTertiary),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Order mode ────────────────────────────────────────────────────────────────
+
+/// Drag to reorder (the grid's "Ordenar" mode).
+class _CategoryOrderList extends ConsumerWidget {
+  const _CategoryOrderList({super.key, required this.type});
+  final WalletCategoryType type;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final cats = type == WalletCategoryType.expense
+        ? ref.watch(expenseCategoriesProvider)
+        : ref.watch(incomeCategoriesProvider);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.screenPadding,
+        0,
+        AppSpacing.screenPadding,
+        AppSpacing.xxxl,
+      ),
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(
+            left: AppSpacing.lg,
+            bottom: AppSpacing.sm,
+          ),
+          child: Text(
+            'Arrastra para cambiar el orden',
+            style: AppTypography.labelM.copyWith(color: c.textTertiary),
+          ),
+        ),
+        VxGlass(
+          child: ReorderableListView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            buildDefaultDragHandles: false,
+            onReorderItem: (oldIndex, newIndex) {
+              Haptics.mediumImpact();
+              ref
+                  .read(walletCategoriesProvider.notifier)
+                  .reorder(oldIndex, newIndex, type);
+            },
+            itemCount: cats.length,
+            itemBuilder: (context, i) {
+              final cat = cats[i];
+              return Column(
+                key: ValueKey(cat.id),
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (i > 0)
+                    const VxRowDivider(
+                      indent: AppSpacing.lg + 32 + AppSpacing.md,
+                    ),
+                  ReorderableDragStartListener(
+                    index: i,
+                    child: VxSettingsRow(
+                      icon: cat.icon,
+                      color: cat.color,
+                      label: cat.name,
+                      trailing: Icon(
+                        Icons.drag_indicator_rounded,
+                        color: c.textTertiary,
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ── Category sheet (details + subcategories) ──────────────────────────────────
+
+class _CategorySheet extends ConsumerStatefulWidget {
+  const _CategorySheet({
+    required this.categoryId,
     required this.onEdit,
     required this.onDelete,
   });
-  final WalletCategory category;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
+  final String categoryId;
+  final ValueChanged<WalletCategory> onEdit;
+  final ValueChanged<WalletCategory> onDelete;
 
   @override
-  ConsumerState<_CategoryTile> createState() => _CategoryTileState();
+  ConsumerState<_CategorySheet> createState() => _CategorySheetState();
 }
 
-class _CategoryTileState extends ConsumerState<_CategoryTile> {
-  bool _expanded = false;
-
-  void _toggle() {
-    Haptics.selectionClick();
-    setState(() => _expanded = !_expanded);
-  }
-
-  void _showAddSubcategory() {
+class _CategorySheetState extends ConsumerState<_CategorySheet> {
+  void _showAddSubcategory(WalletCategory category) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => SubcategoryFormSheet(category: widget.category),
+      builder: (_) => SubcategoryFormSheet(category: category),
     );
   }
 
-  void _showEditSubcategory(Subcategory sub) {
+  void _showEditSubcategory(WalletCategory category, Subcategory sub) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) =>
-          SubcategoryFormSheet(category: widget.category, existing: sub),
+      builder: (_) => SubcategoryFormSheet(category: category, existing: sub),
     );
   }
 
@@ -470,28 +518,29 @@ class _CategoryTileState extends ConsumerState<_CategoryTile> {
         ),
         title: Text(
           'Eliminar subcategoría',
-          style: AppTypography.headingS
-              .copyWith(color: dialogCtx.colors.textPrimary),
+          style: AppTypography.headingS.copyWith(
+            color: dialogCtx.colors.textPrimary,
+          ),
         ),
         content: Text(
           '¿Eliminar "${sub.name}"? Las transacciones existentes conservarán su categoría.',
-          style: AppTypography.bodyM
-              .copyWith(color: dialogCtx.colors.textSecondary),
+          style: AppTypography.bodyM.copyWith(
+            color: dialogCtx.colors.textSecondary,
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogCtx),
             child: Text(
               'Cancelar',
-              style: AppTypography.labelM
-                  .copyWith(color: dialogCtx.colors.textTertiary),
+              style: AppTypography.labelM.copyWith(
+                color: dialogCtx.colors.textTertiary,
+              ),
             ),
           ),
           TextButton(
             onPressed: () async {
-              await ref
-                  .read(subcategoriesProvider.notifier)
-                  .delete(sub.id);
+              await ref.read(subcategoriesProvider.notifier).delete(sub.id);
               if (dialogCtx.mounted) Navigator.pop(dialogCtx);
             },
             child: Text(
@@ -506,169 +555,181 @@ class _CategoryTileState extends ConsumerState<_CategoryTile> {
 
   @override
   Widget build(BuildContext context) {
-    final category = widget.category;
+    final c = context.colors;
+    final category = ref
+        .watch(walletCategoriesProvider)
+        .where((x) => x.id == widget.categoryId)
+        .firstOrNull;
+    if (category == null) return const SizedBox.shrink();
     final subs = ref.watch(subcategoriesByCategoryProvider(category.id));
+    final maxHeight = MediaQuery.sizeOf(context).height * 0.85;
 
-    return Container(
-      padding: const EdgeInsets.all(2.5),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppSpacing.cardRadius + 2.5),
-        color: Colors.white.withValues(alpha: 0.02),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.05),
-          width: 0.5,
-        ),
-      ),
-      child: Container(
-        decoration: BoxDecoration(
-          color: context.colors.card,
-          borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-        ),
-        child: Column(
-          children: [
-            // ── Header ────────────────────────────────────────────────
-            GestureDetector(
-              onTap: _toggle,
-              behavior: HitTestBehavior.opaque,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.lg,
-                  vertical: AppSpacing.md,
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxHeight),
+        child: VxSheetSurface(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.md,
+              AppSpacing.lg,
+              AppSpacing.xl,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Center(child: DragHandle()),
+                const SizedBox(height: AppSpacing.lg),
+                Center(
+                  child: VxGlyph(
+                    category.icon,
+                    color: category.color,
+                    size: 72,
+                  ),
                 ),
-                child: Row(
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  category.name,
+                  textAlign: TextAlign.center,
+                  style: AppTypography.headingM.copyWith(color: c.textPrimary),
+                ),
+                Text(
+                  category.type.label,
+                  textAlign: TextAlign.center,
+                  style: AppTypography.labelM.copyWith(color: c.textTertiary),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Row(
                   children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: category.surface,
-                        borderRadius: BorderRadius.circular(12),
+                    Expanded(
+                      child: _SheetAction(
+                        icon: Icons.edit_rounded,
+                        label: 'Editar',
+                        color: c.textPrimary,
+                        onTap: () {
+                          Navigator.pop(context);
+                          widget.onEdit(category);
+                        },
                       ),
-                      child:
-                          Icon(category.icon, size: 18, color: category.color),
                     ),
                     const SizedBox(width: AppSpacing.md),
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            category.name,
-                            style: AppTypography.labelL.copyWith(
-                              color: context.colors.textPrimary,
-                            ),
-                          ),
-                          Text(
-                            subs.isEmpty
-                                ? category.type.label
-                                : '${category.type.label} · ${subs.length} subcategoría${subs.length == 1 ? '' : 's'}',
-                            style: AppTypography.labelS.copyWith(
-                              color: context.colors.textTertiary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    GestureDetector(
-                      onTap: () {
-                        Haptics.selectionClick();
-                        showModalBottomSheet(
-                          context: context,
-                          isScrollControlled: true,
-                          backgroundColor: Colors.transparent,
-                          builder: (_) => _CategoryActionSheet(
-                            category: category,
-                            onEdit: widget.onEdit,
-                            onDelete: widget.onDelete,
-                          ),
-                        );
-                      },
-                      child: Container(
-                        width: 30,
-                        height: 30,
-                        decoration: BoxDecoration(
-                          color: context.colors.glass,
-                          borderRadius: BorderRadius.circular(9),
-                        ),
-                        child: Icon(
-                          Icons.more_vert_rounded,
-                          size: 14,
-                          color: context.colors.textSecondary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    AnimatedRotation(
-                      turns: _expanded ? 0.5 : 0,
-                      duration: const Duration(milliseconds: 220),
-                      curve: AppCurves.gentle,
-                      child: Icon(
-                        Icons.expand_more_rounded,
-                        size: 20,
-                        color: context.colors.textTertiary,
+                      child: _SheetAction(
+                        icon: Icons.delete_outline_rounded,
+                        label: 'Eliminar',
+                        color: AppColors.negative,
+                        onTap: () {
+                          Navigator.pop(context);
+                          widget.onDelete(category);
+                        },
                       ),
                     ),
                   ],
                 ),
-              ),
-            ),
-
-            // ── Subcategorías (desplegable) ───────────────────────────
-            AnimatedSize(
-              duration: const Duration(milliseconds: 240),
-              curve: AppCurves.gentle,
-              alignment: Alignment.topCenter,
-              child: !_expanded
-                  ? const SizedBox(width: double.infinity)
-                  : Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.lg,
-                        0,
-                        AppSpacing.lg,
-                        AppSpacing.md,
-                      ),
-                      child: Column(
-                        children: [
-                          Divider(
-                            height: 1,
-                            thickness: 0.5,
-                            color: context.colors.glassBorder,
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                          if (subs.isNotEmpty)
-                            ReorderableListView.builder(
-                              shrinkWrap: true,
-                              physics: const NeverScrollableScrollPhysics(),
-                              buildDefaultDragHandles: false,
-                              onReorderItem: (oldIndex, newIndex) {
-                                Haptics.mediumImpact();
-                                ref
-                                    .read(subcategoriesProvider.notifier)
-                                    .reorder(category.id, oldIndex, newIndex);
-                              },
-                              itemCount: subs.length,
-                              itemBuilder: (context, i) {
-                                final sub = subs[i];
-                                return _SubcategoryRow(
-                                  key: ValueKey(sub.id),
-                                  index: i,
-                                  subcategory: sub,
-                                  parentColor: category.color,
-                                  onEdit: () => _showEditSubcategory(sub),
-                                  onDelete: () =>
-                                      _confirmDeleteSubcategory(sub),
-                                );
-                              },
-                            ),
-                          _AddSubcategoryButton(
-                            color: category.color,
-                            onTap: _showAddSubcategory,
-                          ),
-                        ],
-                      ),
+                const SizedBox(height: AppSpacing.xl),
+                Padding(
+                  padding: const EdgeInsets.only(
+                    left: AppSpacing.lg,
+                    bottom: AppSpacing.sm,
+                  ),
+                  child: Text(
+                    'Subcategorías',
+                    style: AppTypography.labelM.copyWith(
+                      color: c.textTertiary,
+                      fontWeight: FontWeight.w600,
                     ),
+                  ),
+                ),
+                VxGlass(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.xs,
+                  ),
+                  child: Column(
+                    children: [
+                      if (subs.isNotEmpty)
+                        ReorderableListView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          buildDefaultDragHandles: false,
+                          onReorderItem: (oldIndex, newIndex) {
+                            Haptics.mediumImpact();
+                            ref
+                                .read(subcategoriesProvider.notifier)
+                                .reorder(category.id, oldIndex, newIndex);
+                          },
+                          itemCount: subs.length,
+                          itemBuilder: (context, i) {
+                            final sub = subs[i];
+                            return _SubcategoryRow(
+                              key: ValueKey(sub.id),
+                              index: i,
+                              subcategory: sub,
+                              parentColor: category.color,
+                              onEdit: () => _showEditSubcategory(category, sub),
+                              onDelete: () => _confirmDeleteSubcategory(sub),
+                            );
+                          },
+                        ),
+                      _AddSubcategoryButton(
+                        color: category.color,
+                        onTap: () => _showAddSubcategory(category),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SheetAction extends StatelessWidget {
+  const _SheetAction({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return VxPressable(
+      onTap: () {
+        Haptics.selectionClick();
+        onTap();
+      },
+      scale: 0.96,
+      semanticLabel: label,
+      child: VxGlass(
+        role: VxGlassRole.control,
+        radius: AppRadii.pill,
+        shadow: false,
+        child: SizedBox(
+          height: 46,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 17, color: color),
+              const SizedBox(width: AppSpacing.sm),
+              Text(
+                label,
+                style: AppTypography.labelL.copyWith(
+                  color: color,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -707,15 +768,7 @@ class _SubcategoryRow extends StatelessWidget {
         child: Row(
           children: [
             const SizedBox(width: AppSpacing.sm),
-            Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(subcategory.icon, size: 15, color: color),
-            ),
+            VxGlyph(subcategory.icon, color: color, size: 32),
             const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Text(
@@ -780,71 +833,11 @@ class _AddSubcategoryButton extends StatelessWidget {
         child: Row(
           children: [
             const SizedBox(width: AppSpacing.sm),
-            Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: color.withValues(alpha: 0.30),
-                  width: 0.8,
-                ),
-              ),
-              child: Icon(Icons.add_rounded, size: 16, color: color),
-            ),
+            VxGlyph(Icons.add_rounded, color: color, size: 32),
             const SizedBox(width: AppSpacing.md),
             Text(
               'Nueva subcategoría',
               style: AppTypography.labelM.copyWith(color: color),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── Add category button ───────────────────────────────────────────────────────
-
-class _AddCategoryButton extends StatelessWidget {
-  const _AddCategoryButton({required this.onTap});
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () {
-        Haptics.selectionClick();
-        onTap();
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
-        decoration: BoxDecoration(
-          color: context.colors.glass,
-          borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-          border: Border.all(color: context.colors.glassBorderStrong, width: 0.5),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 28,
-              height: 28,
-              decoration: BoxDecoration(
-                color: AppColors.emeraldSurface,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Icon(
-                Icons.add_rounded,
-                size: 16,
-                color: AppColors.emerald,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.md),
-            Text(
-              'Nueva categoría',
-              style: AppTypography.labelL.copyWith(color: AppColors.emerald),
             ),
           ],
         ),
@@ -948,464 +941,100 @@ class _CategoryFormSheetState extends ConsumerState<_CategoryFormSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final bottom = MediaQuery.of(context).viewInsets.bottom;
+    final c = context.colors;
     final isEdit = widget.existing != null;
+    final colors = [
+      if (!_kColorOptions.any((x) => x.toARGB32() == _color.toARGB32())) _color,
+      ..._kColorOptions,
+    ];
 
-    return ConstrainedBox(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(context).size.height * 0.56 + bottom,
-      ),
-      child: Container(
-        padding: EdgeInsets.fromLTRB(
-          AppSpacing.xxl,
-          AppSpacing.md,
-          AppSpacing.xxl,
-          AppSpacing.lg + bottom,
-        ),
-        decoration: BoxDecoration(
-          color: context.colors.card,
-          borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(AppSpacing.cardRadiusL),
+    return VxFormSheet(
+      title: isEdit ? 'Editar categoría' : 'Nueva categoría',
+      primaryLabel: isEdit ? 'Guardar cambios' : 'Crear categoría',
+      onPrimary: _submit,
+      children: [
+        Center(
+          child: VxPressable(
+            semanticLabel: 'Cambiar ícono',
+            onTap: _showIconPicker,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                VxGlyph(_icon, color: _color, size: 76),
+                Positioned(
+                  right: -4,
+                  bottom: -4,
+                  child: VxGlass(
+                    role: VxGlassRole.control,
+                    shape: BoxShape.circle,
+                    shadow: false,
+                    child: SizedBox.square(
+                      dimension: 28,
+                      child: Icon(
+                        Icons.edit_rounded,
+                        size: 14,
+                        color: c.textPrimary,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: AppSpacing.lg),
-                  decoration: BoxDecoration(
-                    color: context.colors.textTertiary.withValues(alpha: 0.4),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              Text(
-                isEdit ? 'Editar categoría' : 'Nueva categoría',
-                style: AppTypography.headingS.copyWith(
-                  color: context.colors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              // Nombre + Icono en la misma fila
-              Row(
-                children: [
-                  GestureDetector(
-                    onTap: _showIconPicker,
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      width: 52,
-                      height: 52,
-                      decoration: BoxDecoration(
-                        color: _color.withValues(alpha: 0.18),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: _color.withValues(alpha: 0.35),
-                          width: 1.5,
-                        ),
-                      ),
-                      child: Icon(_icon, color: _color, size: 22),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: _FormTextField(
-                      controller: _nameCtrl,
-                      hint: 'ej. Gimnasio, Suscripciones…',
-                      autofocus: true,
-                    ),
-                  ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          _nameCtrl.text.isEmpty ? 'Categoría' : _nameCtrl.text,
+          textAlign: TextAlign.center,
+          style: AppTypography.headingM.copyWith(color: c.textPrimary),
+        ),
+        Text(
+          _type.label,
+          textAlign: TextAlign.center,
+          style: AppTypography.labelM.copyWith(
+            color: _type == WalletCategoryType.expense
+                ? AppColors.negative
+                : AppColors.positive,
+          ),
+        ),
+        VxFormSection(
+          children: [
+            VxFormTextRow(
+              label: 'Nombre',
+              controller: _nameCtrl,
+              hint: 'ej. Gimnasio, Suscripciones…',
+              autofocus: true,
+            ),
+          ],
+        ),
+        VxFormSection(
+          title: 'Tipo',
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: VxSegmented<WalletCategoryType>(
+                segments: [
+                  for (final t in WalletCategoryType.values) (t, t.label),
                 ],
+                selected: _type,
+                onChanged: (t) => setState(() => _type = t),
               ),
-              const SizedBox(height: AppSpacing.md),
-              // Tipo
-              Row(
-                children: WalletCategoryType.values.map((t) {
-                  final active = t == _type;
-                  return Expanded(
-                    child: Padding(
-                      padding: EdgeInsets.only(
-                        right: t == WalletCategoryType.expense
-                            ? AppSpacing.sm
-                            : 0,
-                      ),
-                      child: GestureDetector(
-                        onTap: () {
-                          Haptics.selectionClick();
-                          setState(() => _type = t);
-                        },
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 160),
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          decoration: BoxDecoration(
-                            color: active
-                                ? AppColors.emeraldSurface
-                                : Colors.white.withValues(alpha: 0.04),
-                            borderRadius: BorderRadius.circular(
-                              AppSpacing.cardRadius,
-                            ),
-                            border: Border.all(
-                              color: active
-                                  ? AppColors.emerald.withValues(alpha: 0.4)
-                                  : Colors.white.withValues(alpha: 0.08),
-                            ),
-                          ),
-                          child: Text(
-                            t.label,
-                            textAlign: TextAlign.center,
-                            style: AppTypography.labelM.copyWith(
-                              color: active
-                                  ? AppColors.emerald
-                                  : context.colors.textTertiary,
-                              fontWeight: active
-                                  ? FontWeight.w600
-                                  : FontWeight.w400,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              // Colores
-              _ColorPickerRow(
-                colors: _kColorOptions,
-                selected: _color,
-                onChanged: (c) => setState(() => _color = c),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              // Vista previa
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.03),
-                  borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.06),
-                    width: 0.5,
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: _color.withValues(alpha: 0.18),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(_icon, size: 18, color: _color),
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Text(
-                      _nameCtrl.text.isEmpty ? 'Categoría' : _nameCtrl.text,
-                      style: AppTypography.labelL.copyWith(
-                        color: context.colors.textPrimary,
-                      ),
-                    ),
-                    const Spacer(),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: _type == WalletCategoryType.expense
-                            ? AppColors.negativeSurface
-                            : AppColors.positiveSurface,
-                        borderRadius: BorderRadius.circular(
-                          AppSpacing.pillRadius,
-                        ),
-                      ),
-                      child: Text(
-                        _type.label,
-                        style: AppTypography.eyebrow.copyWith(
-                          color: _type == WalletCategoryType.expense
-                              ? AppColors.negative
-                              : AppColors.positive,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              SizedBox(
-                width: double.infinity,
-                child: GestureDetector(
-                  onTap: _submit,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: AppSpacing.lg,
-                    ),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [AppColors.emerald, AppColors.emeraldDim],
-                      ),
-                      borderRadius: BorderRadius.circular(
-                        AppSpacing.cardRadius,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.emerald.withValues(alpha: 0.3),
-                          blurRadius: 20,
-                          offset: const Offset(0, 6),
-                        ),
-                      ],
-                    ),
-                    child: Text(
-                      isEdit ? 'Guardar cambios' : 'Crear categoría',
-                      style: AppTypography.labelL.copyWith(
-                        color: AppColors.textInverse,
-                        fontWeight: FontWeight.w700,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
-      ),
+        VxFormSection(
+          title: 'Color',
+          children: [
+            VxColorChoices(
+              colors: colors,
+              selected: _color,
+              onChanged: (col) => setState(() => _color = col),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
 
 // ── Form shared widgets ───────────────────────────────────────────────────────
-
-class _FormTextField extends StatelessWidget {
-  const _FormTextField({
-    required this.controller,
-    required this.hint,
-    this.autofocus = false,
-  });
-  final TextEditingController controller;
-  final String hint;
-  final bool autofocus;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.04),
-        borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.08),
-          width: 0.5,
-        ),
-      ),
-      child: TextField(
-        controller: controller,
-        autofocus: autofocus,
-        style: AppTypography.bodyM.copyWith(color: context.colors.textPrimary),
-        decoration: InputDecoration(
-          hintText: hint,
-          hintStyle: AppTypography.bodyM.copyWith(
-            color: context.colors.textTertiary,
-          ),
-          border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg,
-            vertical: AppSpacing.md,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ── Category action sheet ─────────────────────────────────────────────────────
-
-class _CategoryActionSheet extends StatelessWidget {
-  const _CategoryActionSheet({
-    required this.category,
-    required this.onEdit,
-    required this.onDelete,
-  });
-  final WalletCategory category;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.xxl,
-        AppSpacing.md,
-        AppSpacing.xxl,
-        AppSpacing.xxl,
-      ),
-      decoration: BoxDecoration(
-        color: context.colors.card,
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(AppSpacing.cardRadiusL),
-        ),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Center(
-            child: Container(
-              width: 36,
-              height: 4,
-              margin: const EdgeInsets.only(bottom: AppSpacing.xl),
-              decoration: BoxDecoration(
-                color: context.colors.textTertiary.withValues(alpha: 0.4),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
-          Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: category.surface,
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: Icon(category.icon, size: 22, color: category.color),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Text(
-                category.name,
-                style: AppTypography.headingS.copyWith(
-                  color: context.colors.textPrimary,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.xxl),
-          _CategoryActionTile(
-            icon: Icons.edit_rounded,
-            label: 'Editar categoría',
-            color: AppColors.petroleum,
-            onTap: () {
-              Navigator.of(context).pop();
-              onEdit();
-            },
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          _CategoryActionTile(
-            icon: Icons.delete_outline_rounded,
-            label: 'Eliminar categoría',
-            color: AppColors.negative,
-            onTap: () {
-              Navigator.of(context).pop();
-              onDelete();
-            },
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CategoryActionTile extends StatelessWidget {
-  const _CategoryActionTile({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.onTap,
-  });
-  final IconData icon;
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () {
-        Haptics.selectionClick();
-        onTap();
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.lg,
-          vertical: AppSpacing.md,
-        ),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-          border: Border.all(color: color.withValues(alpha: 0.15), width: 0.5),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(icon, size: 16, color: color),
-            ),
-            const SizedBox(width: AppSpacing.md),
-            Text(label, style: AppTypography.labelL.copyWith(color: color)),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ColorPickerRow extends StatelessWidget {
-  const _ColorPickerRow({
-    required this.colors,
-    required this.selected,
-    required this.onChanged,
-  });
-  final List<Color> colors;
-  final Color selected;
-  final ValueChanged<Color> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Wrap(
-      spacing: AppSpacing.sm,
-      runSpacing: AppSpacing.sm,
-      children: colors.map((c) {
-        final isSel = c.toARGB32() == selected.toARGB32();
-        return GestureDetector(
-          onTap: () {
-            Haptics.selectionClick();
-            onChanged(c);
-          },
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: c,
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: isSel ? Colors.white : Colors.transparent,
-                width: 2.5,
-              ),
-              boxShadow: isSel
-                  ? [
-                      BoxShadow(
-                        color: c.withValues(alpha: 0.5),
-                        blurRadius: 10,
-                        spreadRadius: -2,
-                      ),
-                    ]
-                  : null,
-            ),
-            child: isSel
-                ? const Icon(Icons.check_rounded, size: 16, color: Colors.white)
-                : null,
-          ),
-        );
-      }).toList(),
-    );
-  }
-}

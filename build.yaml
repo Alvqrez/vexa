@@ -1,0 +1,9 @@
+# isar_generator ships an old analyzer that cannot parse newer Dart syntax
+# (extension types in core/network/http_lite_web.dart, null-aware elements).
+# Isar collections live only in lib/core/data/isar/, so scope it there.
+targets:
+  $default:
+    builders:
+      isar_generator:
+        generate_for:
+          - lib/core/data/isar/**.dart

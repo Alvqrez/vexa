@@ -1,0 +1,78 @@
+{
+  "status": 200,
+  "body": {
+    "asset": "btc",
+    "vs": "mxn",
+    "horizon_days": 7,
+    "model_version": "logit-v1",
+    "as_of": "2026-12-11",
+    "train_start": "2025-12-26",
+    "train_end": "2026-12-04",
+    "n_train": 344,
+    "prob_up": 0.47979533129070323,
+    "prob_low": 0.4354817058139424,
+    "prob_high": 0.5260606974917729,
+    "baseline_prob_up": 0.4563953488372093,
+    "coefficients": {
+      "ret_1": -0.017157377739094187,
+      "ret_5": -0.13498023517737162,
+      "ret_20": -0.07399993378620498,
+      "rsi_14": 0.05435639748114846,
+      "macd_hist_rel": 0.10710615224656443,
+      "dist_sma50": -0.10390020657318916,
+      "vol_20": -0.0694537962536902
+    },
+    "evaluation": {
+      "n_test": 164,
+      "test_start": "2026-06-24",
+      "test_end": "2026-12-04",
+      "brier_model": 0.3240800055587402,
+      "brier_baseline": 0.2704155227819424,
+      "log_loss_model": 0.8610988614173715,
+      "log_loss_baseline": 0.7349207382054599,
+      "accuracy": 0.39634146341463417,
+      "skill": -0.19845193140066808,
+      "skill_ci_low": -0.28416582757604514,
+      "skill_ci_high": -0.1330307708494186,
+      "verdict": "no_skill",
+      "calibration": [
+        {
+          "bin_low": 0.0,
+          "bin_high": 0.2,
+          "mean_predicted": 0.16066710822233396,
+          "observed_frequency": 0.45454545454545453,
+          "count": 11
+        },
+        {
+          "bin_low": 0.2,
+          "bin_high": 0.4,
+          "mean_predicted": 0.2990092092211189,
+          "observed_frequency": 0.6746987951807228,
+          "count": 83
+        },
+        {
+          "bin_low": 0.4,
+          "bin_high": 0.6000000000000001,
+          "mean_predicted": 0.453908673216803,
+          "observed_frequency": 0.42028985507246375,
+          "count": 69
+        },
+        {
+          "bin_low": 0.6000000000000001,
+          "bin_high": 0.8,
+          "mean_predicted": 0.6460006008482088,
+          "observed_frequency": 0.0,
+          "count": 1
+        }
+      ]
+    },
+    "backtest": {
+      "strategy_return": -0.27550188930965236,
+      "buy_hold_return": -0.03622555943488959,
+      "trades": 4,
+      "cost_per_trade": 0.005
+    },
+    "stale_warning": null,
+    "disclaimer": "Estimación estadística basada en datos históricos. No es asesoría financiera ni garantiza resultados. Los mercados pueden comportarse de forma distinta a su historia."
+  }
+}

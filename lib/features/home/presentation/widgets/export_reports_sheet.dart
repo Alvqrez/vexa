@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:vexa_finance/shared/design_system/vx_dialogs.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/vexa_colors_ext.dart';
 import '../../../../core/constants/app_spacing.dart';
 import '../providers/report_export_provider.dart';
+import '../../../../shared/design_system/vx_components.dart';
 
 class ExportReportsSheet extends ConsumerWidget {
   const ExportReportsSheet({super.key});
@@ -55,8 +57,9 @@ class ExportReportsSheet extends ConsumerWidget {
                     context,
                     ref,
                     'resumen_mensual',
-                    () =>
-                        ref.read(reportExporterProvider).generateMonthlySummaryCSV(),
+                    () => ref
+                        .read(reportExporterProvider)
+                        .generateMonthlySummaryCSV(),
                   );
                 },
               ),
@@ -70,7 +73,9 @@ class ExportReportsSheet extends ConsumerWidget {
                     context,
                     ref,
                     'analisis_categorias',
-                    () => ref.read(reportExporterProvider).generateCategoryReportCSV(),
+                    () => ref
+                        .read(reportExporterProvider)
+                        .generateCategoryReportCSV(),
                   );
                 },
               ),
@@ -81,9 +86,7 @@ class ExportReportsSheet extends ConsumerWidget {
                   onPressed: () => Navigator.pop(context),
                   child: Text(
                     'Cerrar',
-                    style: AppTypography.labelM.copyWith(
-                      color: c.textTertiary,
-                    ),
+                    style: AppTypography.labelM.copyWith(color: c.textTertiary),
                   ),
                 ),
               ),
@@ -94,12 +97,12 @@ class ExportReportsSheet extends ConsumerWidget {
     );
   }
 
-  void _exportReport(
+  Future<void> _exportReport(
     BuildContext context,
     WidgetRef ref,
     String filename,
     String Function() csvGenerator,
-  ) {
+  ) async {
     try {
       final csv = csvGenerator();
       final timestamp = DateTime.now().millisecondsSinceEpoch;
@@ -140,11 +143,11 @@ class ExportReportsSheet extends ConsumerWidget {
         ),
       );
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error al generar reporte: $e'),
-          backgroundColor: AppColors.negative,
-        ),
+      if (!context.mounted) return;
+      await showVxCannot(
+        context,
+        title: 'No se pudo generar el reporte',
+        message: 'Inténtalo de nuevo en un momento.',
       );
     }
   }
@@ -181,19 +184,7 @@ class _ExportButton extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: AppColors.petroleum.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(
-                  icon,
-                  color: AppColors.petroleum,
-                  size: 20,
-                ),
-              ),
+              VxGlyph(icon, color: AppColors.petroleum, size: 40),
               const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Column(

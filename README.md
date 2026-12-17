@@ -28,10 +28,14 @@ Vexa Finance is a cross-platform mobile and web application built with Flutter, 
 ## Features
 
 ### Core
-- **Home Dashboard** — real-time balance, spending breakdown, AI-powered insights, and transaction feed
+- **Home Dashboard** — balance (or net worth once you track investments), spending breakdown, insights, and transaction feed
 - **Wallet** — categorized expense management with custom categories
 - **Subscriptions** — all recurring payments tracked automatically
 - **Budget** — monthly budget caps per category with progress indicators
+
+### Investments
+- **Portfolio tracking** — Mercado Pago yield accounts (balance snapshots → yield = Δbalance − flows) and Bitcoin (trades, weighted-average cost, realized/unrealized P/L, live price from CoinGecko with offline fallback). Exact decimal arithmetic. GBM is not available yet — see [docs/integrations](docs/integrations/README.md).
+- **Vexa Intelligence (optional)** — a self-hosted Python service ([intelligence_service](intelligence_service/README.md)) with indicators and evaluated, probabilistic forecasts that always show their baseline, uncertainty and out-of-sample verdict. Informational only; never trades.
 
 ### Planning & Growth
 - **Financial Goals** — set targets with deadlines and track progress visually
@@ -66,6 +70,9 @@ lib/
 │   ├── subscriptions/          # Recurring payments
 │   ├── budget/                 # Monthly budgeting
 │   ├── goals/                  # Financial goals
+│   ├── plan/                   # Plan tab (budget + goals)
+│   ├── investments/            # Portfolio domain, market data
+│   ├── intelligence/           # Client for the Python service
 │   ├── health/                 # Health score
 │   ├── analysis/               # Charts & analytics
 │   ├── calendar/               # Financial calendar
@@ -75,7 +82,11 @@ lib/
 │   ├── onboarding/             # First-launch flow
 │   └── splash/                 # Splash screen
 └── shared/
+    ├── design_system/          # Vx components
+    ├── navigation/             # Tab constants
     └── widgets/                # Reusable UI components
+intelligence_service/           # Python (FastAPI) analysis service
+docs/                           # Architecture, financial rules, integrations, API contract
 ```
 
 **State management:** Riverpod  
@@ -87,7 +98,7 @@ lib/
 |---|---|
 | `flutter_riverpod` | State management |
 | `fl_chart` | Charts and graphs |
-| `google_fonts` | Typography |
+| `isar` | Local database |
 | `intl` | Internationalization & number formatting |
 | `flutter_launcher_icons` | App icon generation |
 | `flutter_native_splash` | Splash screen |

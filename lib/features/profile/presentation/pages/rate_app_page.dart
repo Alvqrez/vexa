@@ -1,3 +1,4 @@
+import 'package:vexa_finance/shared/design_system/vx_components.dart';
 import 'package:flutter/material.dart';
 import 'package:vexa_finance/core/providers/settings_provider.dart';
 import 'package:vexa_finance/core/utils/haptics.dart';
@@ -134,8 +135,10 @@ class _RateAppPageState extends State<RateAppPage>
                                   width: 64,
                                   height: 64,
                                   decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(18),
-                                    gradient: const LinearGradient(
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadii.lg,
+                                    ),
+                                    gradient: LinearGradient(
                                       begin: Alignment.topLeft,
                                       end: Alignment.bottomRight,
                                       colors: [
@@ -216,17 +219,9 @@ class _RateAppPageState extends State<RateAppPage>
                         _reveal(
                           2,
                           4,
-                          Container(
-                            decoration: BoxDecoration(
-                              color: c.card,
-                              borderRadius: BorderRadius.circular(
-                                AppSpacing.cardRadius,
-                              ),
-                              border: Border.all(
-                                color: c.glassBorder,
-                                width: 0.5,
-                              ),
-                            ),
+                          VxGlass(
+                            radius: AppSpacing.cardRadius,
+                            shadow: false,
                             child: TextField(
                               controller: _reviewController,
                               maxLines: 4,
@@ -261,16 +256,14 @@ class _RateAppPageState extends State<RateAppPage>
                               ),
                               decoration: BoxDecoration(
                                 gradient: _stars > 0
-                                    ? const LinearGradient(
+                                    ? LinearGradient(
                                         colors: [
                                           AppColors.emerald,
                                           AppColors.emeraldDim,
                                         ],
                                       )
                                     : null,
-                                color: _stars == 0
-                                    ? c.glass
-                                    : null,
+                                color: _stars == 0 ? c.glass : null,
                                 borderRadius: BorderRadius.circular(
                                   AppSpacing.cardRadius,
                                 ),
@@ -326,7 +319,7 @@ class _ThankYouCard extends StatelessWidget {
       ),
       child: Column(
         children: [
-          const Icon(
+          Icon(
             Icons.check_circle_outline_rounded,
             color: AppColors.emerald,
             size: 48,
@@ -342,7 +335,9 @@ class _ThankYouCard extends StatelessWidget {
           Text(
             'Tu opinión nos ayuda a mejorar Vexa para todos.',
             textAlign: TextAlign.center,
-            style: AppTypography.bodyS.copyWith(color: context.colors.textSecondary),
+            style: AppTypography.bodyS.copyWith(
+              color: context.colors.textSecondary,
+            ),
           ),
         ],
       ),
@@ -357,63 +352,13 @@ class _SubPageHeader extends StatelessWidget {
   final String title;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Row(
-      children: [
-        GestureDetector(
-          onTap: () => Navigator.of(context).pop(),
-          child: Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: c.glass,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: c.glassBorder, width: 0.5),
-            ),
-            child: Icon(
-              Icons.arrow_back_ios_rounded,
-              size: 16,
-              color: c.textSecondary,
-            ),
-          ),
-        ),
-        const SizedBox(width: AppSpacing.md),
-        Text(
-          title,
-          style: AppTypography.headingS.copyWith(color: c.textPrimary),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) =>
+      VxPageHeader(title: title, padding: EdgeInsets.zero);
 }
 
 class _ProfileSubBg extends StatelessWidget {
+  const _ProfileSubBg();
+
   @override
-  Widget build(BuildContext context) {
-    return Positioned.fill(
-      child: Stack(
-        children: [
-          Container(color: context.colors.background),
-          Positioned(
-            top: -100,
-            right: -80,
-            child: Container(
-              width: 300,
-              height: 300,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    AppColors.petroleum.withValues(alpha: 0.12),
-                    Colors.transparent,
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => const VxPageBackground();
 }

@@ -1,3 +1,4 @@
+import 'package:vexa_finance/shared/design_system/vx_components.dart';
 import 'package:flutter/material.dart';
 import 'package:vexa_finance/core/utils/haptics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -66,15 +67,17 @@ class _CurrencyPageState extends ConsumerState<CurrencyPage>
     final end = (start + 0.55).clamp(0.0, 1.0);
     return FadeTransition(
       opacity: CurvedAnimation(
-          parent: _stagger,
-          curve: Interval(start, end, curve: AppCurves.gentle)),
+        parent: _stagger,
+        curve: Interval(start, end, curve: AppCurves.gentle),
+      ),
       child: SlideTransition(
-        position: Tween<Offset>(
-          begin: const Offset(0, 0.08),
-          end: Offset.zero,
-        ).animate(CurvedAnimation(
-            parent: _stagger,
-            curve: Interval(start, end, curve: AppCurves.spring))),
+        position: Tween<Offset>(begin: const Offset(0, 0.08), end: Offset.zero)
+            .animate(
+              CurvedAnimation(
+                parent: _stagger,
+                curve: Interval(start, end, curve: AppCurves.spring),
+              ),
+            ),
         child: child,
       ),
     );
@@ -94,57 +97,52 @@ class _CurrencyPageState extends ConsumerState<CurrencyPage>
               slivers: [
                 SliverPadding(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.screenPadding),
+                    horizontal: AppSpacing.screenPadding,
+                  ),
                   sliver: SliverList(
                     delegate: SliverChildListDelegate([
                       const SizedBox(height: AppSpacing.lg),
                       _reveal(0, 3, const _SubPageHeader(title: 'Moneda')),
                       const SizedBox(height: AppSpacing.sm),
-                      _reveal(1, 3, Padding(
-                        padding: const EdgeInsets.only(
-                            left: 56, top: AppSpacing.xs),
-                        child: Text(
-                          'Elige la moneda principal para mostrar tus cifras.',
-                          style: AppTypography.bodyS
-                              .copyWith(color: c.textTertiary),
+                      _reveal(
+                        1,
+                        3,
+                        Padding(
+                          padding: const EdgeInsets.only(top: AppSpacing.xs),
+                          child: Text(
+                            'Elige la moneda principal para mostrar tus cifras.',
+                            textAlign: TextAlign.center,
+                            style: AppTypography.bodyS.copyWith(
+                              color: c.textTertiary,
+                            ),
+                          ),
                         ),
-                      )),
+                      ),
                       const SizedBox(height: AppSpacing.xl),
-                      _reveal(2, 3, Container(
-                        decoration: BoxDecoration(
-                          color: c.card,
-                          borderRadius:
-                              BorderRadius.circular(AppSpacing.cardRadius),
-                          border: Border.all(
-                              color: c.glassBorder, width: 0.5),
-                        ),
-                        child: Column(
-                          children: [
-                            for (int i = 0;
-                                i < _currencies.length;
-                                i++) ...[
-                              _CurrencyItem(
-                                currency: _currencies[i],
-                                selected:
-                                    _currencies[i].code == _selected,
-                                onTap: () {
-                                  Haptics.selectionClick();
-                                  _select(_currencies[i]);
-                                },
-                              ),
-                              if (i < _currencies.length - 1)
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: AppSpacing.md),
-                                  child: Divider(
-                                      height: 1,
-                                      thickness: 0.5,
-                                      color: c.glassBorder),
+                      _reveal(
+                        2,
+                        3,
+                        VxGlass(
+                          child: Column(
+                            children: [
+                              for (int i = 0; i < _currencies.length; i++) ...[
+                                _CurrencyItem(
+                                  currency: _currencies[i],
+                                  selected: _currencies[i].code == _selected,
+                                  onTap: () {
+                                    Haptics.selectionClick();
+                                    _select(_currencies[i]);
+                                  },
                                 ),
+                                if (i < _currencies.length - 1)
+                                  const VxRowDivider(
+                                    indent: AppSpacing.lg + 36 + AppSpacing.md,
+                                  ),
+                              ],
                             ],
-                          ],
+                          ),
                         ),
-                      )),
+                      ),
                       const SizedBox(height: AppSpacing.xxxl),
                     ]),
                   ),
@@ -179,38 +177,27 @@ class _CurrencyItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return GestureDetector(
+    final tint = selected ? AppColors.accent : c.textSecondary;
+    return VxPressable(
       onTap: onTap,
-      behavior: HitTestBehavior.opaque,
+      scale: 0.99,
+      semanticLabel: currency.name,
       child: Padding(
         padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg, vertical: AppSpacing.md),
+          horizontal: AppSpacing.lg,
+          vertical: 12,
+        ),
         child: Row(
           children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: selected
-                    ? AppColors.emeraldSurface
-                    : c.glass,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: selected
-                      ? AppColors.emeraldGlow
-                      : c.glassBorder,
-                  width: 0.5,
-                ),
-              ),
-              child: Center(
-                child: Text(
-                  currency.symbol,
-                  style: AppTypography.headingS.copyWith(
-                    color: selected
-                        ? AppColors.emerald
-                        : c.textSecondary,
-                    fontSize: 16,
-                  ),
+            VxGlyph(
+              Icons.attach_money_rounded,
+              color: tint,
+              size: 36,
+              child: Text(
+                currency.symbol,
+                style: AppTypography.headingS.copyWith(
+                  color: tint,
+                  fontSize: currency.symbol.length > 2 ? 12 : 16,
                 ),
               ),
             ),
@@ -221,31 +208,25 @@ class _CurrencyItem extends StatelessWidget {
                 children: [
                   Text(
                     currency.name,
-                    style: AppTypography.labelL
-                        .copyWith(color: c.textPrimary),
+                    style: AppTypography.bodyL.copyWith(color: c.textPrimary),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     '${currency.code} · ${currency.region}',
-                    style: AppTypography.labelS
-                        .copyWith(color: c.textTertiary),
+                    style: AppTypography.labelS.copyWith(color: c.textTertiary),
                   ),
                 ],
               ),
             ),
-            if (selected)
-              Container(
-                width: 22,
-                height: 22,
-                decoration: const BoxDecoration(
-                  color: AppColors.emerald,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.check_rounded,
-                    size: 13, color: AppColors.textInverse),
-              )
-            else
-              const SizedBox(width: 22),
+            AnimatedOpacity(
+              opacity: selected ? 1 : 0,
+              duration: const Duration(milliseconds: 180),
+              child: Icon(
+                Icons.check_rounded,
+                size: 20,
+                color: AppColors.accent,
+              ),
+            ),
           ],
         ),
       ),
@@ -260,64 +241,13 @@ class _SubPageHeader extends StatelessWidget {
   final String title;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Row(
-      children: [
-        GestureDetector(
-          onTap: () => Navigator.of(context).pop(),
-          child: Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: c.glass,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: c.glassBorder, width: 0.5),
-            ),
-            child: Icon(Icons.arrow_back_ios_rounded,
-                size: 16, color: c.textSecondary),
-          ),
-        ),
-        const SizedBox(width: AppSpacing.md),
-        Expanded(
-          child: Text(
-            title,
-            style:
-                AppTypography.headingS.copyWith(color: c.textPrimary),
-          ),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) =>
+      VxPageHeader(title: title, padding: EdgeInsets.zero);
 }
 
 class _ProfileSubBg extends StatelessWidget {
+  const _ProfileSubBg();
+
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Positioned.fill(
-      child: Stack(
-        children: [
-          Container(color: c.background),
-          Positioned(
-            top: -100,
-            right: -80,
-            child: Container(
-              width: 300,
-              height: 300,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    AppColors.petroleum.withValues(alpha: 0.12),
-                    Colors.transparent,
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => const VxPageBackground();
 }

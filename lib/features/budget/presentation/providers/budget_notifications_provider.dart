@@ -38,18 +38,19 @@ class BudgetNotification {
   }
 
   BudgetNotification copyWith({bool? dismissed}) => BudgetNotification(
-        id: id,
-        budgetId: budgetId,
-        budgetName: budgetName,
-        type: type,
-        spent: spent,
-        limit: limit,
-        timestamp: timestamp,
-        dismissed: dismissed ?? this.dismissed,
-      );
+    id: id,
+    budgetId: budgetId,
+    budgetName: budgetName,
+    type: type,
+    spent: spent,
+    limit: limit,
+    timestamp: timestamp,
+    dismissed: dismissed ?? this.dismissed,
+  );
 }
 
-class BudgetNotificationsNotifier extends StateNotifier<List<BudgetNotification>> {
+class BudgetNotificationsNotifier
+    extends StateNotifier<List<BudgetNotification>> {
   BudgetNotificationsNotifier(this._ref) : super([]) {
     _initializeMonitoring();
   }
@@ -85,10 +86,12 @@ class BudgetNotificationsNotifier extends StateNotifier<List<BudgetNotification>
       // 3. No está en la lista de notificaciones activas
       if (notificationType != null) {
         final lastType = _lastNotified[budgetId];
-        final alreadyNotified = state.any((n) =>
-            n.budgetId == budgetId &&
-            n.type == notificationType &&
-            !n.dismissed);
+        final alreadyNotified = state.any(
+          (n) =>
+              n.budgetId == budgetId &&
+              n.type == notificationType &&
+              !n.dismissed,
+        );
 
         if (lastType != notificationType && !alreadyNotified) {
           _addNotification(budget.item, notificationType, budget.spent);
@@ -131,11 +134,16 @@ class BudgetNotificationsNotifier extends StateNotifier<List<BudgetNotification>
 }
 
 final budgetNotificationsProvider =
-    StateNotifierProvider<BudgetNotificationsNotifier, List<BudgetNotification>>(
-  (ref) => BudgetNotificationsNotifier(ref),
-);
+    StateNotifierProvider<
+      BudgetNotificationsNotifier,
+      List<BudgetNotification>
+    >((ref) => BudgetNotificationsNotifier(ref));
 
-final activeBudgetNotificationsProvider =
-    Provider<List<BudgetNotification>>((ref) {
-  return ref.watch(budgetNotificationsProvider).where((n) => !n.dismissed).toList();
+final activeBudgetNotificationsProvider = Provider<List<BudgetNotification>>((
+  ref,
+) {
+  return ref
+      .watch(budgetNotificationsProvider)
+      .where((n) => !n.dismissed)
+      .toList();
 });

@@ -10,6 +10,7 @@ import '../../../../core/constants/app_curves.dart';
 import '../../../../core/data/local_prefs_service.dart';
 import '../../../../core/providers/settings_provider.dart';
 import '../../../auth/presentation/pages/login_page.dart';
+import '../../../../shared/design_system/vx_components.dart';
 
 class OnboardingPage extends ConsumerStatefulWidget {
   const OnboardingPage({super.key});
@@ -99,7 +100,7 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage>
     );
   }
 
-  static const _slides = [
+  static final _slides = [
     _Slide(
       icon: Icons.account_balance_wallet_rounded,
       accentColor: AppColors.emerald,
@@ -126,21 +127,22 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage>
   @override
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: const SystemUiOverlayStyle(
+      value: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
+        statusBarIconBrightness: context.isDark
+            ? Brightness.light
+            : Brightness.dark,
       ),
       child: Scaffold(
         backgroundColor: context.colors.background,
         body: Stack(
           children: [
-            // Animated background blob
-            _OnboardingBg(page: _page, slides: _slides),
+            const VxPageBackground(),
 
             SafeArea(
               child: Column(
                 children: [
-                  // Skip button
+                  // Top bar: centred mark, skip on the right
                   Padding(
                     padding: const EdgeInsets.fromLTRB(
                       AppSpacing.screenPadding,
@@ -148,36 +150,50 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage>
                       AppSpacing.screenPadding,
                       0,
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        if (_page < _slides.length)
-                          GestureDetector(
-                            onTap: _skipToCurrency,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 7,
-                              ),
-                              decoration: BoxDecoration(
-                                color: context.colors.glass,
-                                borderRadius: BorderRadius.circular(
-                                  AppSpacing.pillRadius,
-                                ),
-                                border: Border.all(
-                                  color: context.colors.glassBorder,
-                                  width: 0.5,
+                    child: SizedBox(
+                      height: 44,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const VxLogoMark(size: 36),
+                              const SizedBox(width: AppSpacing.sm),
+                              Text(
+                                'Vexa',
+                                style: AppTypography.headingS.copyWith(
+                                  color: context.colors.textPrimary,
+                                  fontWeight: FontWeight.w800,
                                 ),
                               ),
-                              child: Text(
-                                'Omitir',
-                                style: AppTypography.labelM.copyWith(
-                                  color: context.colors.textTertiary,
+                            ],
+                          ),
+                          if (_page < _slides.length)
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: VxPressable(
+                                semanticLabel: 'Omitir',
+                                onTap: _skipToCurrency,
+                                child: VxGlass(
+                                  role: VxGlassRole.control,
+                                  radius: AppRadii.pill,
+                                  shadow: false,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 8,
+                                  ),
+                                  child: Text(
+                                    'Omitir',
+                                    style: AppTypography.labelM.copyWith(
+                                      color: context.colors.textSecondary,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
 
@@ -218,11 +234,11 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage>
                           count: _slides.length + 2,
                         ),
                         const SizedBox(height: AppSpacing.xxl),
-                        _NextButton(
-                          isLast: _page == _slides.length + 1,
-                          accent: _page < _slides.length
-                              ? _slides[_page].accentColor
-                              : AppColors.emerald,
+                        VxPillButton(
+                          label: _page == _slides.length + 1
+                              ? 'Comenzar'
+                              : 'Continuar',
+                          trailingIcon: Icons.arrow_forward_rounded,
                           onTap: _next,
                         ),
                       ],
@@ -251,83 +267,6 @@ class _Slide {
   final Color accentColor;
   final String title;
   final String body;
-}
-
-// ── Animated background ───────────────────────────────────────────────────────
-
-class _OnboardingBg extends StatelessWidget {
-  const _OnboardingBg({required this.page, required this.slides});
-  final int page;
-  final List<_Slide> slides;
-
-  @override
-  Widget build(BuildContext context) {
-    return Positioned.fill(
-      child: Stack(
-        children: [
-          Container(color: context.colors.background),
-          AnimatedPositioned(
-            duration: const Duration(milliseconds: 600),
-            curve: const Cubic(0.22, 1.0, 0.36, 1.0),
-            top: page == 0
-                ? -80
-                : page == 1
-                ? 100
-                : -40,
-            right: page == 0
-                ? -60
-                : page == 1
-                ? -80
-                : 60,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 600),
-              width: 340,
-              height: 340,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    slides[page.clamp(0, slides.length - 1)].accentColor
-                        .withValues(alpha: 0.14),
-                    Colors.transparent,
-                  ],
-                ),
-              ),
-            ),
-          ),
-          AnimatedPositioned(
-            duration: const Duration(milliseconds: 700),
-            curve: const Cubic(0.22, 1.0, 0.36, 1.0),
-            bottom: page == 0
-                ? 120
-                : page == 1
-                ? 60
-                : 180,
-            left: page == 0
-                ? -80
-                : page == 1
-                ? 40
-                : -60,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 700),
-              width: 200,
-              height: 200,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    slides[page.clamp(0, slides.length - 1)].accentColor
-                        .withValues(alpha: 0.07),
-                    Colors.transparent,
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 // ── Slide page ────────────────────────────────────────────────────────────────
@@ -464,7 +403,8 @@ class _IllustrationCardState extends State<_IllustrationCard>
     _float = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 3000),
-    )..repeat(reverse: true);
+    );
+    if (AppMotion.enabled) _float.repeat(reverse: true);
   }
 
   @override
@@ -482,34 +422,19 @@ class _IllustrationCardState extends State<_IllustrationCard>
         final offset = math.sin(_float.value * math.pi) * 6.0;
         return Transform.translate(offset: Offset(0, offset), child: child);
       },
-      child: Container(
-        width: 180,
-        height: 180,
-        decoration: BoxDecoration(
-          color: s.accentColor.withValues(alpha: 0.10),
-          shape: BoxShape.circle,
-          border: Border.all(
-            color: s.accentColor.withValues(alpha: 0.20),
-            width: 1,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: s.accentColor.withValues(alpha: 0.18),
-              blurRadius: 60,
-              spreadRadius: -10,
-              offset: const Offset(0, 16),
+      child: VxGlass(
+        shape: BoxShape.circle,
+        tint: s.accentColor,
+        strength: 1.3,
+        child: SizedBox.square(
+          dimension: 184,
+          child: Center(
+            child: VxGlyph(
+              s.icon,
+              color: s.accentColor,
+              size: 96,
+              circle: true,
             ),
-          ],
-        ),
-        child: Center(
-          child: Container(
-            width: 96,
-            height: 96,
-            decoration: BoxDecoration(
-              color: s.accentColor.withValues(alpha: 0.15),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(s.icon, size: 44, color: s.accentColor),
           ),
         ),
       ),
@@ -531,113 +456,21 @@ class _PageIndicator extends StatelessWidget {
       children: List.generate(count, (i) {
         final active = i == current;
         return AnimatedContainer(
-          duration: const Duration(milliseconds: 280),
+          duration: AppMotion.enabled
+              ? const Duration(milliseconds: 280)
+              : Duration.zero,
           curve: const Cubic(0.34, 1.56, 0.64, 1),
           margin: const EdgeInsets.symmetric(horizontal: 3),
           width: active ? 24 : 6,
           height: 6,
           decoration: BoxDecoration(
             color: active
-                ? AppColors.emerald
-                : context.colors.textTertiary.withValues(alpha: 0.4),
+                ? context.colors.textPrimary
+                : context.colors.ink(0.25),
             borderRadius: BorderRadius.circular(3),
           ),
         );
       }),
-    );
-  }
-}
-
-// ── Next button ───────────────────────────────────────────────────────────────
-
-class _NextButton extends StatefulWidget {
-  const _NextButton({
-    required this.isLast,
-    required this.accent,
-    required this.onTap,
-  });
-  final bool isLast;
-  final Color accent;
-  final VoidCallback onTap;
-
-  @override
-  State<_NextButton> createState() => _NextButtonState();
-}
-
-class _NextButtonState extends State<_NextButton>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _press;
-
-  @override
-  void initState() {
-    super.initState();
-    _press = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 100),
-      lowerBound: 0.95,
-      upperBound: 1.0,
-      value: 1.0,
-    );
-  }
-
-  @override
-  void dispose() {
-    _press.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTapDown: (_) => _press.reverse(),
-      onTapUp: (_) => _press.forward(),
-      onTapCancel: () => _press.forward(),
-      onTap: widget.onTap,
-      child: ScaleTransition(
-        scale: _press,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 400),
-          curve: Curves.easeOutCubic,
-          width: double.infinity,
-          height: 56,
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [widget.accent, widget.accent.withValues(alpha: 0.75)],
-            ),
-            borderRadius: BorderRadius.circular(18),
-            boxShadow: [
-              BoxShadow(
-                color: widget.accent.withValues(alpha: 0.30),
-                blurRadius: 24,
-                spreadRadius: -6,
-                offset: const Offset(0, 10),
-              ),
-            ],
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                widget.isLast ? 'Comenzar' : 'Continuar',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.3,
-                ),
-              ),
-              const SizedBox(width: 8),
-              const Icon(
-                Icons.arrow_forward_rounded,
-                color: Colors.white,
-                size: 18,
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
@@ -683,30 +516,11 @@ class _NameInputSlide extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Container(
-            width: 100,
-            height: 100,
-            decoration: BoxDecoration(
-              color: AppColors.emerald.withValues(alpha: 0.10),
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: AppColors.emerald.withValues(alpha: 0.20),
-                width: 1,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.emerald.withValues(alpha: 0.18),
-                  blurRadius: 40,
-                  spreadRadius: -8,
-                  offset: const Offset(0, 12),
-                ),
-              ],
-            ),
-            child: const Icon(
-              Icons.person_outline_rounded,
-              size: 40,
-              color: AppColors.emerald,
-            ),
+          VxGlyph(
+            Icons.person_outline_rounded,
+            color: AppColors.accent,
+            size: 88,
+            circle: true,
           ),
           const SizedBox(height: AppSpacing.xxl),
           Text(
@@ -728,15 +542,9 @@ class _NameInputSlide extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.xxxl),
-          Container(
-            decoration: BoxDecoration(
-              color: context.colors.card,
-              borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-              border: Border.all(
-                color: AppColors.emerald.withValues(alpha: 0.30),
-                width: 1,
-              ),
-            ),
+          VxGlass(
+            radius: AppSpacing.cardRadius,
+            shadow: false,
             child: TextField(
               controller: controller,
               autofocus: false,
@@ -762,7 +570,9 @@ class _NameInputSlide extends StatelessWidget {
           Text(
             'Puedes cambiarlo después en tu perfil.',
             textAlign: TextAlign.center,
-            style: AppTypography.labelS.copyWith(color: context.colors.textTertiary),
+            style: AppTypography.labelS.copyWith(
+              color: context.colors.textTertiary,
+            ),
           ),
         ],
       ),
@@ -784,30 +594,11 @@ class _CurrencySlide extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Container(
-            width: 100,
-            height: 100,
-            decoration: BoxDecoration(
-              color: AppColors.emerald.withValues(alpha: 0.10),
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: AppColors.emerald.withValues(alpha: 0.20),
-                width: 1,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.emerald.withValues(alpha: 0.18),
-                  blurRadius: 40,
-                  spreadRadius: -8,
-                  offset: const Offset(0, 12),
-                ),
-              ],
-            ),
-            child: const Icon(
-              Icons.currency_exchange_rounded,
-              size: 40,
-              color: AppColors.emerald,
-            ),
+          VxGlyph(
+            Icons.currency_exchange_rounded,
+            color: AppColors.accent,
+            size: 88,
+            circle: true,
           ),
           const SizedBox(height: AppSpacing.xxl),
           Text(
@@ -830,95 +621,86 @@ class _CurrencySlide extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.xl),
           Flexible(
-            child: ListView.separated(
-              shrinkWrap: true,
-              physics: const ClampingScrollPhysics(),
-              itemCount: _currencies.length,
-              separatorBuilder: (context, index) =>
-                  const SizedBox(height: AppSpacing.sm),
-              itemBuilder: (context, i) {
-                final c = _currencies[i];
-                final selected = i == selectedIndex;
-                return GestureDetector(
-                  onTap: () {
-                    Haptics.selectionClick();
-                    onSelect(i);
-                  },
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.lg,
-                      vertical: 14,
-                    ),
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? AppColors.emerald.withValues(alpha: 0.10)
-                          : context.colors.card,
-                      borderRadius: BorderRadius.circular(
-                        AppSpacing.cardRadius,
-                      ),
-                      border: Border.all(
-                        color: selected
-                            ? AppColors.emerald.withValues(alpha: 0.40)
-                            : context.colors.glassBorder,
-                        width: selected ? 1.5 : 0.5,
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Text(c.flag, style: const TextStyle(fontSize: 22)),
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                c.name,
-                                style: AppTypography.labelL.copyWith(
-                                  color: context.colors.textPrimary,
-                                ),
-                              ),
-                              Text(
-                                c.code,
-                                style: AppTypography.labelS.copyWith(
-                                  color: context.colors.textTertiary,
-                                ),
-                              ),
-                            ],
-                          ),
+            child: VxGlass(
+              padding: EdgeInsets.zero,
+              child: ListView.separated(
+                shrinkWrap: true,
+                padding: EdgeInsets.zero,
+                physics: const ClampingScrollPhysics(),
+                itemCount: _currencies.length,
+                separatorBuilder: (context, index) => const VxRowDivider(
+                  indent: AppSpacing.lg + 30 + AppSpacing.md,
+                ),
+                itemBuilder: (context, i) {
+                  final c = _currencies[i];
+                  final selected = i == selectedIndex;
+                  return Semantics(
+                    selected: selected,
+                    button: true,
+                    child: InkWell(
+                      onTap: () {
+                        Haptics.selectionClick();
+                        onSelect(i);
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.lg,
+                          vertical: 12,
                         ),
-                        Text(
-                          c.symbol,
-                          style: AppTypography.headingS.copyWith(
-                            color: selected
-                                ? AppColors.emerald
-                                : context.colors.textSecondary,
-                          ),
-                        ),
-                        if (selected)
-                          Padding(
-                            padding: const EdgeInsets.only(left: AppSpacing.sm),
-                            child: Container(
-                              width: 20,
-                              height: 20,
-                              decoration: const BoxDecoration(
-                                color: AppColors.emerald,
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                Icons.check_rounded,
-                                size: 12,
-                                color: AppColors.textInverse,
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: 30,
+                              child: Text(
+                                c.flag,
+                                style: const TextStyle(fontSize: 22),
                               ),
                             ),
-                          )
-                        else
-                          const SizedBox(width: 20),
-                      ],
+                            const SizedBox(width: AppSpacing.md),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    c.name,
+                                    style: AppTypography.labelL.copyWith(
+                                      color: context.colors.textPrimary,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${c.code} · ${c.symbol}',
+                                    style: AppTypography.labelS.copyWith(
+                                      color: context.colors.textTertiary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            AnimatedSwitcher(
+                              duration: AppMotion.enabled
+                                  ? const Duration(milliseconds: 180)
+                                  : Duration.zero,
+                              child: selected
+                                  ? Icon(
+                                      Icons.check_circle_rounded,
+                                      key: ValueKey('on'),
+                                      size: 22,
+                                      color: AppColors.accent,
+                                    )
+                                  : Icon(
+                                      Icons.circle_outlined,
+                                      key: const ValueKey('off'),
+                                      size: 22,
+                                      color: context.colors.ink(0.25),
+                                    ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
-                );
-              },
+                  );
+                },
+              ),
             ),
           ),
         ],

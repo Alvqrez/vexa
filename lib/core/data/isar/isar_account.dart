@@ -9,6 +9,10 @@ class IsarAccount {
   late String accountId;
   late String name;
   late double balance;
-  late int colorValue;   // Color.toARGB32()
-  late String iconStr;   // AccountIcon.name
+
+  /// Source of truth since money migration v1 (integer cents). Null only on
+  /// rows written by older app versions; see core/data/money_migration.dart.
+  int? balanceCents;
+  late int colorValue; // Color.toARGB32()
+  late String iconStr; // AccountIcon.name
 }

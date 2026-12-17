@@ -71,3 +71,12 @@ migrate_working_dir/
 
 # ── VS Code ───────────────────────────────────────────────────────────────────
 .vscode/
+
+# Isar native core downloaded by tests (Isar.initializeIsarCore(download: true))
+/isar.dll
+/libisar.so
+/libisar.dylib
+
+# ── Claude Code (personal) ───────────────────────────────────────────────────
+.claude/settings.local.json
+.claude/worktrees/

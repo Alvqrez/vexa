@@ -1,3 +1,7 @@
+import 'package:vexa_finance/shared/navigation/app_tabs.dart';
+import 'package:vexa_finance/shared/design_system/vx_dialogs.dart';
+import 'package:vexa_finance/shared/design_system/vx_components.dart';
+import '../../../../shared/design_system/vx_forms.dart';
 import 'package:flutter/material.dart';
 import 'package:vexa_finance/core/providers/settings_provider.dart';
 import 'package:vexa_finance/core/utils/haptics.dart';
@@ -6,10 +10,11 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/vexa_colors_ext.dart';
 import '../../../../core/constants/app_spacing.dart';
-import '../../../../core/constants/app_curves.dart';
+import '../../../../shared/design_system/vx_motion.dart';
 import '../../domain/models/financial_goal.dart';
 import '../providers/goals_provider.dart';
 import '../../../../core/utils/id_gen.dart';
+import '../../../../core/money/cash_money.dart';
 import 'goal_detail_page.dart';
 
 class GoalsPage extends ConsumerWidget {
@@ -17,11 +22,27 @@ class GoalsPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final (active, completed, totalSaved) =
-        ref.watch(goalsProgressSummaryProvider);
+    final (active, completed, totalSaved) = ref.watch(
+      goalsProgressSummaryProvider,
+    );
     final goals = ref.watch(goalsProvider);
 
     final c = context.colors;
+    final sym = ref.watch(currencySymbolProvider);
+    final open = goals.where((g) => !g.isCompleted).toList();
+    final done = goals.where((g) => g.isCompleted).toList();
+
+    Widget grid(List<Widget> tiles) => LayoutBuilder(
+      builder: (context, box) {
+        final w = (box.maxWidth - AppSpacing.md) / 2;
+        return Wrap(
+          spacing: AppSpacing.md,
+          runSpacing: AppSpacing.md,
+          children: [for (final t in tiles) SizedBox(width: w, child: t)],
+        );
+      },
+    );
+
     return Stack(
       children: [
         _GoalsBg(),
@@ -32,161 +53,107 @@ class GoalsPage extends ConsumerWidget {
             slivers: [
               SliverPadding(
                 padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.screenPadding),
+                  horizontal: AppSpacing.screenPadding,
+                ),
                 sliver: SliverList(
                   delegate: SliverChildListDelegate([
                     const SizedBox(height: AppSpacing.lg),
 
-                    // Header
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Mis metas',
-                          style: AppTypography.headingM
-                              .copyWith(color: c.textPrimary),
-                        ),
-                        GestureDetector(
-                          onTap: () {
-                            Haptics.lightImpact();
-                            _showAddGoalSheet(context, ref);
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 7),
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: [
-                                  AppColors.emerald,
-                                  AppColors.emeraldDim
-                                ],
-                              ),
-                              borderRadius:
-                                  BorderRadius.circular(AppSpacing.pillRadius),
-                              boxShadow: [
-                                BoxShadow(
-                                  color:
-                                      AppColors.emerald.withValues(alpha: 0.25),
-                                  blurRadius: 12,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ],
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
+                    // ── Summary ──────────────────────────────────────────
+                    VxSurface(
+                      padding: const EdgeInsets.all(AppSpacing.xl),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Icon(Icons.add_rounded,
-                                    size: 14,
-                                    color: AppColors.textInverse),
-                                const SizedBox(width: 4),
                                 Text(
-                                  'Nueva meta',
+                                  'Ahorrado en metas',
                                   style: AppTypography.labelM.copyWith(
-                                    color: AppColors.textInverse,
-                                    fontWeight: FontWeight.w600,
+                                    color: c.textSecondary,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: VxOdometer(
+                                    totalSaved,
+                                    symbol: sym,
+                                    style: AppTypography.displayL.copyWith(
+                                      color: c.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  '$active ${active == 1 ? 'activa' : 'activas'} · '
+                                  '$completed ${completed == 1 ? 'completada' : 'completadas'}',
+                                  style: AppTypography.bodyS.copyWith(
+                                    color: c.textTertiary,
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.xxl),
-
-                    // Summary row
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _StatTile(
-                            label: 'Activas',
-                            value: '$active',
-                            icon: Icons.flag_outlined,
-                            color: AppColors.petroleum,
+                          VxPressable(
+                            onTap: () => _showAddGoalSheet(context, ref),
+                            semanticLabel: 'Nueva meta',
+                            child: Container(
+                              width: 48,
+                              height: 48,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: context.isDark
+                                    ? Colors.white
+                                    : AppColors.lightTextPrimary,
+                              ),
+                              child: Icon(
+                                Icons.add_rounded,
+                                color: context.isDark
+                                    ? Colors.black
+                                    : Colors.white,
+                              ),
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(
-                          child: _StatTile(
-                            label: 'Completadas',
-                            value: '$completed',
-                            icon: Icons.check_circle_outline_rounded,
-                            color: AppColors.positive,
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(
-                          child: _StatTile(
-                            label: 'Total ahorrado',
-                            value: _fmt(totalSaved),
-                            icon: Icons.savings_outlined,
-                            color: AppColors.catEntertainment,
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                     const SizedBox(height: AppSpacing.xxl),
 
                     if (goals.isEmpty)
-                      _EmptyGoals(
-                          onAdd: () => _showAddGoalSheet(context, ref))
+                      _EmptyGoals(onAdd: () => _showAddGoalSheet(context, ref))
                     else ...[
-                      // Active goals
-                      if (goals.any((g) => !g.isCompleted)) ...[
-                        Text(
-                          'En progreso',
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleMedium
-                              ?.copyWith(
-                                color: c.textPrimary,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: -0.4,
-                              ),
+                      VxSectionHeader(
+                        title: 'En progreso',
+                        subtitle: open.isEmpty
+                            ? 'Todas tus metas están completas'
+                            : 'Toca una meta para ver su detalle',
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      grid([
+                        for (final g in open) _GoalCard(goal: g),
+                        _AddGoalTile(
+                          onTap: () => _showAddGoalSheet(context, ref),
                         ),
+                      ]),
+                      if (done.isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.xxl),
+                        const VxSectionHeader(title: 'Completadas'),
                         const SizedBox(height: AppSpacing.md),
-                        for (final goal
-                            in goals.where((g) => !g.isCompleted)) ...[
-                          _GoalCard(goal: goal),
-                          const SizedBox(height: AppSpacing.md),
-                        ],
+                        grid([for (final g in done) _GoalCard(goal: g)]),
                       ],
-
-                      // Completed goals
-                      if (goals.any((g) => g.isCompleted)) ...[
-                        const SizedBox(height: AppSpacing.md),
-                        Text(
-                          'Completadas',
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleMedium
-                              ?.copyWith(
-                                color: c.textPrimary,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: -0.4,
-                              ),
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        for (final goal
-                            in goals.where((g) => g.isCompleted)) ...[
-                          _GoalCard(goal: goal),
-                          const SizedBox(height: AppSpacing.md),
-                        ],
-                      ],
-
-                      // Tip banners
+                      const SizedBox(height: AppSpacing.xxl),
                       const _TipBanner(),
                       const SizedBox(height: AppSpacing.md),
                       const _TipBanner(
-                        text: '¿Cómo administrar tus metas? Preferiblemente, utiliza bolsos, carteras, cajas o algún otro recipiente donde puedas poner dinero y déjalos en un lugar donde sepas que ese dinero no lo puedes tomar — es un ahorro destinado a una meta.',
+                        text:
+                            '¿Cómo administrar tus metas? Preferiblemente, utiliza bolsos, carteras, cajas o algún otro recipiente donde puedas poner dinero y déjalos en un lugar donde sepas que ese dinero no lo puedes tomar — es un ahorro destinado a una meta.',
                       ),
                     ],
 
-                    const SizedBox(
-                      height: AppSpacing.bottomNavHeight +
-                          AppSpacing.bottomNavBottomPadding +
-                          AppSpacing.xxxl,
-                    ),
+                    const NavBarClearance(extra: AppSpacing.xxxl),
                   ]),
                 ),
               ),
@@ -197,15 +164,10 @@ class GoalsPage extends ConsumerWidget {
     );
   }
 
-  String _fmt(double v) =>
-      pmask(v >= 1000 ? '\$${(v / 1000).toStringAsFixed(1)}k' : '\$${v.toStringAsFixed(0)}');
-
   void _showAddGoalSheet(BuildContext context, WidgetRef ref) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _AddGoalSheet(
+    showVxSheet(
+      context,
+      (_) => _AddGoalSheet(
         onAdd: (goal) async {
           await ref.read(goalsProvider.notifier).add(goal);
         },
@@ -216,223 +178,187 @@ class GoalsPage extends ConsumerWidget {
 
 // ── Goal card ─────────────────────────────────────────────────────────────────
 
-class _GoalCard extends ConsumerStatefulWidget {
+/// A goal as a grid tile: a large progress ring (Apple Fitness style) with
+/// the percentage, the name, saved of target and the deadline. Tap opens the
+/// detail; the pencil (or a long press) edits it.
+class _GoalCard extends ConsumerWidget {
   const _GoalCard({required this.goal});
   final FinancialGoal goal;
 
-  @override
-  ConsumerState<_GoalCard> createState() => _GoalCardState();
-}
-
-class _GoalCardState extends ConsumerState<_GoalCard>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _bar;
-  late Animation<double> _barAnim;
-
-  @override
-  void initState() {
-    super.initState();
-    _bar = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1000),
+  void _edit(BuildContext context, WidgetRef ref) {
+    Haptics.selectionClick();
+    showVxSheet(
+      context,
+      (_) => _EditGoalSheet(
+        goal: goal,
+        onSave: (updated) => ref.read(goalsProvider.notifier).update(updated),
+        onDelete: () => ref.read(goalsProvider.notifier).remove(goal.id),
+      ),
     );
-    _barAnim = Tween<double>(begin: 0, end: widget.goal.progress).animate(
-      CurvedAnimation(parent: _bar, curve: AppCurves.spring),
-    );
-    Future.delayed(const Duration(milliseconds: 300),
-        () { if (mounted) _bar.forward(); });
   }
 
   @override
-  void dispose() {
-    _bar.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final g = widget.goal;
-    final isComplete = g.isCompleted;
-    final color = isComplete ? AppColors.emerald : g.color;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final g = goal;
     final c = context.colors;
+    final sym = ref.watch(currencySymbolProvider);
+    final color = g.isCompleted ? AppColors.positive : g.color;
+    String money(double v) =>
+        pmask(formatAmount(v, symbol: sym, compact: true));
 
     return GestureDetector(
-      onTap: () {
-        Haptics.lightImpact();
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => GoalDetailPage(goalId: g.id),
-          ),
-        );
-      },
-      child: Container(
-      padding: const EdgeInsets.all(2.5),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppSpacing.cardRadius + 2.5),
-        color: Colors.white.withValues(alpha: 0.025),
-        border: Border.all(
-            color: Colors.white.withValues(alpha: 0.05), width: 0.5),
-        boxShadow: [
-          BoxShadow(
-            color: color.withValues(alpha: 0.08),
-            blurRadius: 20,
-            spreadRadius: -4,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Container(
+      onLongPress: () => _edit(context, ref),
+      child: VxSurface(
+        onTap: () {
+          Haptics.lightImpact();
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => GoalDetailPage(goalId: g.id)),
+          );
+        },
         padding: const EdgeInsets.all(AppSpacing.lg),
-        decoration: BoxDecoration(
-          color: c.card,
-          borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  child: Icon(
-                    isComplete ? Icons.check_rounded : g.icon,
-                    size: 17,
-                    color: color,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        g.title,
-                        style: AppTypography.labelL.copyWith(
+                VxRing(
+                  fraction: g.progress,
+                  size: 76,
+                  stroke: 9,
+                  color: color,
+                  child: g.isCompleted
+                      ? Icon(Icons.check_rounded, size: 28, color: color)
+                      : Text(
+                          g.progressLabel,
+                          style: AppTypography.labelL.copyWith(
                             color: c.textPrimary,
-                            fontWeight: FontWeight.w600),
-                      ),
-                      Text(
-                        isComplete
-                            ? '¡Meta completada!'
-                            : 'Plazo: ${g.deadlineLabel}',
-                        style: AppTypography.labelS.copyWith(
-                            color: isComplete
-                                ? AppColors.emerald
-                                : c.textTertiary),
-                      ),
-                    ],
-                  ),
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                 ),
-                Text(
-                  g.progressLabel,
-                  style: AppTypography.headingS.copyWith(
-                    color: color,
-                    fontSize: 16,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                GestureDetector(
-                  onTap: () {
-                    Haptics.selectionClick();
-                    showModalBottomSheet(
-                      context: context,
-                      isScrollControlled: true,
-                      backgroundColor: Colors.transparent,
-                      builder: (_) => _EditGoalSheet(
-                        goal: g,
-                        onSave: (updated) {
-                          ref.read(goalsProvider.notifier).update(updated);
-                        },
-                        onDelete: () {
-                          ref.read(goalsProvider.notifier).remove(g.id);
-                        },
+                const Spacer(),
+                Semantics(
+                  button: true,
+                  label: 'Editar meta',
+                  child: GestureDetector(
+                    onTap: () => _edit(context, ref),
+                    behavior: HitTestBehavior.opaque,
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: Icon(
+                        Icons.edit_rounded,
+                        size: 16,
+                        color: c.ink(0.4),
                       ),
-                    );
-                  },
-                  child: Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      color: c.glass,
-                      borderRadius: BorderRadius.circular(9),
                     ),
-                    child: Icon(Icons.edit_rounded,
-                        size: 13, color: c.textTertiary),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: AppSpacing.md),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: Container(
-                height: 6,
-                width: double.infinity,
-                color: color.withValues(alpha: 0.12),
-                child: AnimatedBuilder(
-                  animation: _barAnim,
-                  builder: (context, _) => FractionallySizedBox(
-                    alignment: Alignment.centerLeft,
-                    widthFactor: _barAnim.value,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [color, color.withValues(alpha: 0.6)],
-                        ),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
+            Row(
+              children: [
+                Icon(g.icon, size: 15, color: g.color),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    g.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.labelL.copyWith(
+                      color: c.textPrimary,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  '${_fmt(g.current)} ahorrados',
-                  style: AppTypography.labelS
-                      .copyWith(color: c.textSecondary),
-                ),
-                Text(
-                  'Meta: ${_fmt(g.target)}',
-                  style: AppTypography.labelS
-                      .copyWith(color: c.textTertiary),
-                ),
               ],
+            ),
+            const SizedBox(height: 2),
+            Text(
+              '${money(g.current)} de ${money(g.target)}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.bodyS.copyWith(color: c.textSecondary),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              g.isCompleted ? '¡Meta completada!' : g.deadlineLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.labelS.copyWith(
+                color: g.isCompleted ? AppColors.positive : c.textTertiary,
+              ),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _AddGoalTile extends StatelessWidget {
+  const _AddGoalTile({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return VxSurface(
+      onTap: onTap,
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 76,
+            height: 76,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: c.ink(0.18), width: 1.5),
+            ),
+            child: Icon(Icons.add_rounded, size: 30, color: c.textPrimary),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            'Nueva meta',
+            style: AppTypography.labelL.copyWith(
+              color: c.textPrimary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'Viaje, fondo, compra…',
+            style: AppTypography.bodyS.copyWith(color: c.textSecondary),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            ' ',
+            style: AppTypography.labelS.copyWith(color: c.textTertiary),
+          ),
+        ],
       ),
     );
   }
-
-  String _fmt(double v) =>
-      pmask(v >= 1000 ? '${(v / 1000).toStringAsFixed(1)}k' : v.toStringAsFixed(0));
 }
 
 // ── Add goal sheet ────────────────────────────────────────────────────────────
 
-class _AddGoalSheet extends StatefulWidget {
+class _AddGoalSheet extends ConsumerStatefulWidget {
   const _AddGoalSheet({required this.onAdd});
   final Future<void> Function(FinancialGoal) onAdd;
 
   @override
-  State<_AddGoalSheet> createState() => _AddGoalSheetState();
+  ConsumerState<_AddGoalSheet> createState() => _AddGoalSheetState();
 }
 
-class _AddGoalSheetState extends State<_AddGoalSheet> {
+class _AddGoalSheetState extends ConsumerState<_AddGoalSheet> {
   final _titleCtrl = TextEditingController();
   final _targetCtrl = TextEditingController();
+  final _noteCtrl = TextEditingController();
   int _selectedIcon = 0;
-  int _selectedColor = 0;
+  Color _color = _colors.first;
 
   static const _icons = [
     Icons.savings_outlined,
@@ -445,7 +371,7 @@ class _AddGoalSheetState extends State<_AddGoalSheet> {
     Icons.emoji_events_outlined,
   ];
 
-  static const _colors = [
+  static final _colors = [
     AppColors.petroleum,
     AppColors.catShopping,
     AppColors.catTransport,
@@ -460,6 +386,7 @@ class _AddGoalSheetState extends State<_AddGoalSheet> {
   void dispose() {
     _titleCtrl.dispose();
     _targetCtrl.dispose();
+    _noteCtrl.dispose();
     super.dispose();
   }
 
@@ -468,23 +395,29 @@ class _AddGoalSheetState extends State<_AddGoalSheet> {
     final targetText = _targetCtrl.text.trim();
     if (title.isEmpty) {
       Haptics.heavyImpact();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Escribe un nombre para la meta')),
+      await showVxCannot(
+        context,
+        title: 'Falta el nombre',
+        message: 'Escribe un nombre para la meta.',
       );
       return;
     }
     if (targetText.isEmpty) {
       Haptics.heavyImpact();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Escribe el monto objetivo')),
+      await showVxCannot(
+        context,
+        title: 'Falta el monto',
+        message: 'Escribe el monto objetivo de la meta.',
       );
       return;
     }
     final target = double.tryParse(targetText);
     if (target == null || target <= 0) {
       Haptics.heavyImpact();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('El monto debe ser mayor a cero')),
+      await showVxCannot(
+        context,
+        title: 'Monto inválido',
+        message: 'El monto objetivo debe ser mayor a cero.',
       );
       return;
     }
@@ -493,10 +426,11 @@ class _AddGoalSheetState extends State<_AddGoalSheet> {
       id: generateId(),
       title: title,
       icon: _icons[_selectedIcon],
-      color: _colors[_selectedColor],
+      color: _color,
       current: 0,
       target: target,
       deadline: DateTime.now().add(const Duration(days: 90)),
+      note: normalizeGoalNote(_noteCtrl.text),
     );
 
     Haptics.mediumImpact();
@@ -508,212 +442,70 @@ class _AddGoalSheetState extends State<_AddGoalSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final bottom = MediaQuery.of(context).viewInsets.bottom;
-    final c = context.colors;
-    return Container(
-      padding: EdgeInsets.fromLTRB(
-          AppSpacing.xxl, AppSpacing.xxl, AppSpacing.xxl, AppSpacing.xxl + bottom),
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(AppSpacing.cardRadiusL)),
-      ),
-      child: SingleChildScrollView(child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Center(
-            child: Container(
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(
-                color: c.textTertiary.withValues(alpha: 0.4),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.xl),
-          Text('Nueva meta',
-              style: AppTypography.headingS
-                  .copyWith(color: c.textPrimary)),
-          const SizedBox(height: AppSpacing.xl),
-
-          // Title field
-          _Field(
-            controller: _titleCtrl,
-            hint: 'Nombre de la meta',
-            icon: Icons.flag_outlined,
-          ),
-          const SizedBox(height: AppSpacing.md),
-
-          // Target field
-          _Field(
-            controller: _targetCtrl,
-            hint: 'Monto objetivo (ej. 5000)',
-            icon: Icons.attach_money_rounded,
-            keyboardType: TextInputType.number,
-          ),
-          const SizedBox(height: AppSpacing.lg),
-
-          // Icon selector
-          Text('Icono',
-              style:
-                  AppTypography.labelM.copyWith(color: c.textTertiary)),
-          const SizedBox(height: AppSpacing.sm),
-          SizedBox(
-            height: 44,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: _icons.length,
-              separatorBuilder: (_, i) => const SizedBox(width: AppSpacing.sm),
-              itemBuilder: (_, i) {
-                final selected = i == _selectedIcon;
-                final color = _colors[_selectedColor];
-                return GestureDetector(
-                  onTap: () => setState(() => _selectedIcon = i),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 150),
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? color.withValues(alpha: 0.18)
-                          : Colors.white.withValues(alpha: 0.05),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: selected
-                            ? color.withValues(alpha: 0.4)
-                            : Colors.transparent,
-                        width: 1,
-                      ),
-                    ),
-                    child: Icon(
-                      _icons[i],
-                      size: 20,
-                      color: selected ? color : c.textTertiary,
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-
-          // Color selector
-          Text('Color',
-              style:
-                  AppTypography.labelM.copyWith(color: c.textTertiary)),
-          const SizedBox(height: AppSpacing.sm),
-          SizedBox(
-            height: 36,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: _colors.length,
-              separatorBuilder: (_, i) => const SizedBox(width: AppSpacing.sm),
-              itemBuilder: (_, i) {
-                final selected = i == _selectedColor;
-                return GestureDetector(
-                  onTap: () => setState(() => _selectedColor = i),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 150),
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: _colors[i],
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: selected
-                            ? Colors.white.withValues(alpha: 0.8)
-                            : Colors.transparent,
-                        width: 2.5,
-                      ),
-                    ),
-                    child: selected
-                        ? const Icon(Icons.check_rounded,
-                            size: 16, color: Colors.white)
-                        : null,
-                  ),
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: AppSpacing.xxl),
-
-          // Submit button
-          SizedBox(
-            width: double.infinity,
-            child: GestureDetector(
-              onTap: _submit,
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(vertical: AppSpacing.lg),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [AppColors.emerald, AppColors.emeraldDim],
-                  ),
-                  borderRadius:
-                      BorderRadius.circular(AppSpacing.cardRadius),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.emerald.withValues(alpha: 0.30),
-                      blurRadius: 20,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
-                ),
-                child: Text(
-                  'Crear meta',
-                  style: AppTypography.labelL.copyWith(
-                    color: AppColors.textInverse,
-                    fontWeight: FontWeight.w700,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            ),
-          ),
-        ],
-      )),
-    );
-  }
-}
-
-class _Field extends StatelessWidget {
-  const _Field({
-    required this.controller,
-    required this.hint,
-    required this.icon,
-    this.keyboardType,
-  });
-
-  final TextEditingController controller;
-  final String hint;
-  final IconData icon;
-  final TextInputType? keyboardType;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.04),
-        borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-        border: Border.all(
-            color: Colors.white.withValues(alpha: 0.08), width: 0.5),
-      ),
-      child: TextField(
-        controller: controller,
-        keyboardType: keyboardType,
-        style: AppTypography.bodyM.copyWith(color: context.colors.textPrimary),
-        decoration: InputDecoration(
-          hintText: hint,
-          hintStyle:
-              AppTypography.bodyM.copyWith(color: context.colors.textTertiary),
-          prefixIcon: Icon(icon, size: 18, color: context.colors.textTertiary),
-          border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.lg, vertical: AppSpacing.md),
+    final color = _color;
+    return VxFormSheet(
+      title: 'Nueva meta',
+      primaryLabel: 'Crear meta',
+      onPrimary: _submit,
+      children: [
+        Center(child: VxGlyph(_icons[_selectedIcon], color: color, size: 64)),
+        VxAmountInput(
+          controller: _targetCtrl,
+          currency: ref.watch(currencySymbolProvider),
+          label: 'Monto objetivo',
+          autofocus: true,
         ),
-      ),
+        VxFormSection(
+          children: [
+            VxFormTextRow(
+              label: 'Nombre',
+              controller: _titleCtrl,
+              hint: 'Viaje, fondo, compra…',
+            ),
+          ],
+        ),
+        VxMoreOptions(
+          summary: 'Nota, ícono y color',
+          initiallyExpanded: _noteCtrl.text.isNotEmpty,
+          children: [
+            VxFormSection(
+              children: [
+                VxFormTextRow(
+                  fieldKey: const Key('goal-note'),
+                  label: 'Nota',
+                  controller: _noteCtrl,
+                  hint: 'Para qué es, cómo piensas lograrla…',
+                  stacked: true,
+                  maxLines: 4,
+                  maxLength: kGoalNoteMaxLength,
+                ),
+              ],
+            ),
+            VxFormSection(
+              title: 'Ícono',
+              children: [
+                VxIconChoices(
+                  icons: _icons,
+                  selected: _icons[_selectedIcon],
+                  color: color,
+                  onChanged: (ic) =>
+                      setState(() => _selectedIcon = _icons.indexOf(ic)),
+                ),
+              ],
+            ),
+            VxFormSection(
+              title: 'Color',
+              children: [
+                VxColorChoices(
+                  colors: _colors,
+                  selected: color,
+                  onChanged: (col) => setState(() => _color = col),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -729,27 +521,20 @@ class _EmptyGoals extends StatelessWidget {
     return Column(
       children: [
         const SizedBox(height: AppSpacing.xxxl),
-        Container(
-          width: 64,
-          height: 64,
-          decoration: BoxDecoration(
-            color: AppColors.emeraldSurface,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: const Icon(Icons.flag_outlined,
-              size: 30, color: AppColors.emerald),
-        ),
+        VxGlyph(Icons.flag_outlined, color: AppColors.emerald, size: 64),
         const SizedBox(height: AppSpacing.lg),
         Text(
           'Sin metas aún',
-          style: AppTypography.headingS
-              .copyWith(color: context.colors.textPrimary),
+          style: AppTypography.headingS.copyWith(
+            color: context.colors.textPrimary,
+          ),
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(
           'Crea tu primera meta de ahorro\ny empieza a trabajar hacia ella.',
-          style: AppTypography.bodyS
-              .copyWith(color: context.colors.textTertiary),
+          style: AppTypography.bodyS.copyWith(
+            color: context.colors.textTertiary,
+          ),
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: AppSpacing.xl),
@@ -757,9 +542,11 @@ class _EmptyGoals extends StatelessWidget {
           onTap: onAdd,
           child: Container(
             padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.xl, vertical: AppSpacing.md),
+              horizontal: AppSpacing.xl,
+              vertical: AppSpacing.md,
+            ),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
+              gradient: LinearGradient(
                 colors: [AppColors.emerald, AppColors.emeraldDim],
               ),
               borderRadius: BorderRadius.circular(AppSpacing.pillRadius),
@@ -778,72 +565,13 @@ class _EmptyGoals extends StatelessWidget {
   }
 }
 
-// ── Stat tile ─────────────────────────────────────────────────────────────────
-
-class _StatTile extends StatelessWidget {
-  const _StatTile({
-    required this.label,
-    required this.value,
-    required this.icon,
-    required this.color,
-  });
-  final String label;
-  final String value;
-  final IconData icon;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(2.5),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppSpacing.cardRadius + 2.5),
-        color: Colors.white.withValues(alpha: 0.025),
-        border: Border.all(
-            color: Colors.white.withValues(alpha: 0.05), width: 0.5),
-      ),
-      child: Container(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        decoration: BoxDecoration(
-          color: context.colors.card,
-          borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(9),
-              ),
-              child: Icon(icon, size: 14, color: color),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              value,
-              style: AppTypography.headingS
-                  .copyWith(color: context.colors.textPrimary, fontSize: 15),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: AppTypography.labelS
-                  .copyWith(color: context.colors.textTertiary),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 // ── Tip banner ────────────────────────────────────────────────────────────────
 
 class _TipBanner extends StatelessWidget {
-  const _TipBanner({this.text = 'Destina el 20% de tus ingresos a tus metas de ahorro cada mes.'});
+  const _TipBanner({
+    this.text =
+        'Destina el 20% de tus ingresos a tus metas de ahorro cada mes.',
+  });
   final String text;
 
   @override
@@ -854,20 +582,17 @@ class _TipBanner extends StatelessWidget {
         color: AppColors.petroleumSurface,
         borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
         border: Border.all(
-            color: AppColors.petroleum.withValues(alpha: 0.22), width: 0.5),
+          color: AppColors.petroleum.withValues(alpha: 0.22),
+          width: 0.5,
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: AppColors.petroleum.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(11),
-            ),
-            child: const Icon(Icons.lightbulb_outlined,
-                size: 17, color: AppColors.petroleum),
+          VxGlyph(
+            Icons.lightbulb_outlined,
+            color: AppColors.petroleum,
+            size: 36,
           ),
           const SizedBox(width: AppSpacing.md),
           Expanded(
@@ -877,14 +602,16 @@ class _TipBanner extends StatelessWidget {
                 Text(
                   'Consejo',
                   style: AppTypography.labelL.copyWith(
-                      color: AppColors.petroleumLight,
-                      fontWeight: FontWeight.w600),
+                    color: AppColors.petroleumLight,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 const SizedBox(height: 3),
                 Text(
                   text,
-                  style: AppTypography.labelS
-                      .copyWith(color: AppColors.petroleum),
+                  style: AppTypography.labelS.copyWith(
+                    color: AppColors.petroleum,
+                  ),
                 ),
               ],
             ),
@@ -897,7 +624,7 @@ class _TipBanner extends StatelessWidget {
 
 // ── Edit goal sheet ───────────────────────────────────────────────────────────
 
-class _EditGoalSheet extends StatefulWidget {
+class _EditGoalSheet extends ConsumerStatefulWidget {
   const _EditGoalSheet({
     required this.goal,
     required this.onSave,
@@ -908,30 +635,55 @@ class _EditGoalSheet extends StatefulWidget {
   final VoidCallback onDelete;
 
   @override
-  State<_EditGoalSheet> createState() => _EditGoalSheetState();
+  ConsumerState<_EditGoalSheet> createState() => _EditGoalSheetState();
 }
 
-class _EditGoalSheetState extends State<_EditGoalSheet> {
+class _EditGoalSheetState extends ConsumerState<_EditGoalSheet> {
   late final TextEditingController _titleCtrl;
   late final TextEditingController _targetCtrl;
   late final TextEditingController _currentCtrl;
+  late final TextEditingController _noteCtrl;
   late DateTime _deadline;
-  late int _iconIdx;
-  late int _colorIdx;
+
+  /// The goal's own icon and colour are kept even when they are not in the
+  /// choices below (before, saving replaced them with the first choice).
+  late IconData _icon;
+  late Color _color;
 
   static const _icons = [
-    Icons.savings_outlined, Icons.flight_outlined, Icons.laptop_outlined,
-    Icons.home_outlined, Icons.directions_car_outlined, Icons.school_outlined,
-    Icons.favorite_outline, Icons.emoji_events_outlined,
+    Icons.savings_outlined,
+    Icons.flight_outlined,
+    Icons.laptop_outlined,
+    Icons.home_outlined,
+    Icons.directions_car_outlined,
+    Icons.school_outlined,
+    Icons.favorite_outline,
+    Icons.emoji_events_outlined,
   ];
-  static const _colors = [
-    AppColors.petroleum, AppColors.catShopping, AppColors.catTransport,
-    AppColors.emerald, AppColors.catFood, AppColors.catEntertainment,
-    AppColors.catHealth, AppColors.negative,
+  static final _colors = [
+    AppColors.petroleum,
+    AppColors.catShopping,
+    AppColors.catTransport,
+    AppColors.emerald,
+    AppColors.catFood,
+    AppColors.catEntertainment,
+    AppColors.catHealth,
+    AppColors.negative,
   ];
 
   static const _monthNames = [
-    'ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'
+    'ene',
+    'feb',
+    'mar',
+    'abr',
+    'may',
+    'jun',
+    'jul',
+    'ago',
+    'sep',
+    'oct',
+    'nov',
+    'dic',
   ];
 
   @override
@@ -939,12 +691,13 @@ class _EditGoalSheetState extends State<_EditGoalSheet> {
     super.initState();
     final g = widget.goal;
     _titleCtrl = TextEditingController(text: g.title);
-    _targetCtrl = TextEditingController(text: g.target.toStringAsFixed(0));
-    _currentCtrl = TextEditingController(text: g.current.toStringAsFixed(0));
+    // Cents are shown when present, so saving never rounds them away.
+    _targetCtrl = TextEditingController(text: _plainAmount(g.target));
+    _currentCtrl = TextEditingController(text: _plainAmount(g.current));
+    _noteCtrl = TextEditingController(text: g.note ?? '');
     _deadline = g.deadline;
-    _iconIdx = _icons.indexOf(g.icon).clamp(0, _icons.length - 1);
-    _colorIdx = _colors.indexWhere((c) => c.toARGB32() == g.color.toARGB32())
-        .clamp(0, _colors.length - 1);
+    _icon = g.icon;
+    _color = g.color;
   }
 
   @override
@@ -952,6 +705,7 @@ class _EditGoalSheetState extends State<_EditGoalSheet> {
     _titleCtrl.dispose();
     _targetCtrl.dispose();
     _currentCtrl.dispose();
+    _noteCtrl.dispose();
     super.dispose();
   }
 
@@ -959,7 +713,9 @@ class _EditGoalSheetState extends State<_EditGoalSheet> {
     Haptics.selectionClick();
     final picked = await showDatePicker(
       context: context,
-      initialDate: _deadline.isAfter(DateTime.now()) ? _deadline : DateTime.now().add(const Duration(days: 30)),
+      initialDate: _deadline.isAfter(DateTime.now())
+          ? _deadline
+          : DateTime.now().add(const Duration(days: 30)),
       firstDate: DateTime.now(),
       lastDate: DateTime(DateTime.now().year + 10),
       builder: (ctx, child) => Theme(
@@ -977,29 +733,36 @@ class _EditGoalSheetState extends State<_EditGoalSheet> {
     if (picked != null && mounted) setState(() => _deadline = picked);
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final title = _titleCtrl.text.trim();
     final target = double.tryParse(_targetCtrl.text.trim());
     final current = double.tryParse(_currentCtrl.text.trim());
     if (title.isEmpty) {
       Haptics.heavyImpact();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Escribe un nombre para la meta')),
+      await showVxCannot(
+        context,
+        title: 'Falta el nombre',
+        message: 'Escribe un nombre para la meta.',
       );
       return;
     }
     if (target == null || target <= 0) {
       Haptics.heavyImpact();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('El monto objetivo debe ser mayor a cero')),
+      await showVxCannot(
+        context,
+        title: 'Monto inválido',
+        message: 'El monto objetivo debe ser mayor a cero.',
       );
       return;
     }
     final safeCurrent = (current ?? widget.goal.current).clamp(0.0, target);
+    final note = normalizeGoalNote(_noteCtrl.text);
     final updated = widget.goal.copyWith(
       title: title,
-      icon: _icons[_iconIdx],
-      color: _colors[_colorIdx],
+      icon: _icon,
+      color: _color,
+      note: note,
+      clearNote: note == null,
       target: target,
       current: safeCurrent,
       deadline: _deadline,
@@ -1015,306 +778,141 @@ class _EditGoalSheetState extends State<_EditGoalSheet> {
     return '${d.day} ${_monthNames[d.month - 1]} ${d.year}';
   }
 
-  void _confirmDelete() {
-    Haptics.selectionClick();
-    final c = context.colors;
-    showDialog<void>(
-      context: context,
-      builder: (dialogCtx) => AlertDialog(
-        backgroundColor: c.cardElevated,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-        ),
-        title: Text('¿Eliminar meta?',
-            style: AppTypography.headingS.copyWith(color: c.textPrimary)),
-        content: Text(
+  Future<void> _confirmDelete() async {
+    final ok = await showVxNotice(
+      context,
+      kind: VxNoticeKind.warning,
+      destructive: true,
+      title: '¿Eliminar meta?',
+      message:
           'Se eliminará "${widget.goal.title}" y su progreso registrado. '
           'Esta acción no se puede deshacer.',
-          style: AppTypography.bodyM
-              .copyWith(color: c.textSecondary, height: 1.4),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(),
-            child: Text('Cancelar',
-                style:
-                    AppTypography.labelL.copyWith(color: c.textSecondary)),
-          ),
-          TextButton(
-            onPressed: () {
-              Haptics.mediumImpact();
-              Navigator.of(dialogCtx).pop(); // cerrar diálogo
-              Navigator.of(context).pop(); // cerrar sheet
-              widget.onDelete();
-            },
-            child: Text('Eliminar',
-                style: AppTypography.labelL.copyWith(
-                    color: AppColors.negative,
-                    fontWeight: FontWeight.w700)),
-          ),
-        ],
-      ),
+      confirmLabel: 'Eliminar',
     );
+    if (!ok || !mounted) return;
+    Navigator.of(context).pop(); // cerrar sheet
+    widget.onDelete();
   }
 
   @override
   Widget build(BuildContext context) {
-    final bottom = MediaQuery.of(context).viewInsets.bottom;
-    final c = context.colors;
-    return Container(
-      decoration: BoxDecoration(
-        color: c.card,
-        borderRadius:
-            const BorderRadius.vertical(top: Radius.circular(AppSpacing.cardRadiusL)),
+    final color = _color;
+    final icons = [
+      if (!_icons.any((i) => i.codePoint == _icon.codePoint)) _icon,
+      ..._icons,
+    ];
+    final colors = [
+      if (!_colors.any((x) => x.toARGB32() == _color.toARGB32())) _color,
+      ..._colors,
+    ];
+    return VxFormSheet(
+      title: 'Editar meta',
+      primaryLabel: 'Guardar cambios',
+      onPrimary: _submit,
+      footer: TextButton.icon(
+        onPressed: _confirmDelete,
+        icon: const Icon(
+          Icons.delete_outline_rounded,
+          size: 18,
+          color: AppColors.negative,
+        ),
+        label: Text(
+          'Eliminar meta',
+          style: AppTypography.labelL.copyWith(
+            color: AppColors.negative,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
       ),
-      padding: EdgeInsets.fromLTRB(
-          AppSpacing.xxl, AppSpacing.md, AppSpacing.xxl, AppSpacing.xxl + bottom),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Center(child: VxGlyph(_icon, color: color, size: 64)),
+        VxAmountInput(
+          controller: _targetCtrl,
+          currency: ref.watch(currencySymbolProvider),
+          label: 'Monto objetivo',
+        ),
+        VxFormSection(
           children: [
-            Center(
-              child: Container(
-                width: 36, height: 4,
-                margin: const EdgeInsets.only(bottom: AppSpacing.lg),
-                decoration: BoxDecoration(
-                  color: c.textTertiary.withValues(alpha: 0.4),
-                  borderRadius: BorderRadius.circular(2),
-                ),
+            VxFormTextRow(
+              label: 'Nombre',
+              controller: _titleCtrl,
+              hint: 'Nombre de la meta',
+            ),
+            VxFormTextRow(
+              label: 'Ahorrado hasta hoy',
+              controller: _currentCtrl,
+              hint: '0',
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
               ),
             ),
-            Text('Editar meta',
-                style: AppTypography.headingS.copyWith(color: c.textPrimary)),
-            const SizedBox(height: AppSpacing.lg),
-            // Title
-            _GoalTextField(_titleCtrl, 'Nombre de la meta', Icons.label_outline_rounded),
-            const SizedBox(height: AppSpacing.md),
-            // Target & Current in a row
-            Row(
-              children: [
-                Expanded(child: _GoalTextField(_targetCtrl, 'Monto objetivo', Icons.flag_outlined, numeric: true)),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(child: _GoalTextField(_currentCtrl, 'Ahorrado hasta hoy', Icons.savings_outlined, numeric: true)),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            // Deadline picker
-            GestureDetector(
+            VxSettingsRow(
+              icon: Icons.calendar_today_rounded,
+              color: AppColors.accent,
+              label: 'Fecha límite',
+              value: _deadlineLabel,
               onTap: _pickDeadline,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.lg, vertical: AppSpacing.md),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.04),
-                  borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-                  border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.08), width: 0.5),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.calendar_today_rounded,
-                        size: 16, color: c.textTertiary),
-                    const SizedBox(width: AppSpacing.sm),
-                    Text('Fecha límite: $_deadlineLabel',
-                        style: AppTypography.bodyM
-                            .copyWith(color: c.textSecondary)),
-                    const Spacer(),
-                    Icon(Icons.chevron_right_rounded,
-                        size: 16, color: c.textTertiary),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            // Icon selector
-            SizedBox(
-              height: 44,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: _icons.length,
-                separatorBuilder: (_, i2) => const SizedBox(width: AppSpacing.sm),
-                itemBuilder: (_, i) {
-                  final sel = i == _iconIdx;
-                  final col = _colors[_colorIdx];
-                  return GestureDetector(
-                    onTap: () { Haptics.selectionClick(); setState(() => _iconIdx = i); },
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 150),
-                      width: 44, height: 44,
-                      decoration: BoxDecoration(
-                        color: sel ? col.withValues(alpha: 0.18) : c.glass,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: sel ? col.withValues(alpha: 0.5) : c.glassBorder,
-                          width: sel ? 1.5 : 0.5,
-                        ),
-                      ),
-                      child: Icon(_icons[i], size: 20,
-                          color: sel ? col : c.textTertiary),
-                    ),
-                  );
-                },
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            // Color selector
-            Wrap(
-              spacing: AppSpacing.sm,
-              children: List.generate(_colors.length, (i) {
-                final sel = i == _colorIdx;
-                return GestureDetector(
-                  onTap: () { Haptics.selectionClick(); setState(() => _colorIdx = i); },
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 150),
-                    width: 32, height: 32,
-                    decoration: BoxDecoration(
-                      color: _colors[i],
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                          color: sel ? Colors.white : Colors.transparent, width: 2.5),
-                    ),
-                    child: sel ? const Icon(Icons.check_rounded, size: 14, color: Colors.white) : null,
-                  ),
-                );
-              }),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            GestureDetector(
-              onTap: _submit,
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                      colors: [AppColors.emerald, AppColors.emeraldDim]),
-                  borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-                  boxShadow: [
-                    BoxShadow(
-                        color: AppColors.emerald.withValues(alpha: 0.3),
-                        blurRadius: 16,
-                        offset: const Offset(0, 4)),
-                  ],
-                ),
-                child: Text('Guardar cambios',
-                    textAlign: TextAlign.center,
-                    style: AppTypography.labelL.copyWith(
-                        color: AppColors.textInverse, fontWeight: FontWeight.w700)),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            GestureDetector(
-              onTap: _confirmDelete,
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-                decoration: BoxDecoration(
-                  color: AppColors.negative.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-                  border: Border.all(
-                      color: AppColors.negative.withValues(alpha: 0.25),
-                      width: 0.5),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.delete_outline_rounded,
-                        size: 16, color: AppColors.negative),
-                    const SizedBox(width: 6),
-                    Text('Eliminar meta',
-                        style: AppTypography.labelL.copyWith(
-                            color: AppColors.negative,
-                            fontWeight: FontWeight.w600)),
-                  ],
-                ),
-              ),
             ),
           ],
         ),
-      ),
+        VxMoreOptions(
+          summary: 'Nota, ícono y color',
+          initiallyExpanded: _noteCtrl.text.isNotEmpty,
+          children: [
+            VxFormSection(
+              children: [
+                VxFormTextRow(
+                  fieldKey: const Key('goal-note'),
+                  label: 'Nota',
+                  controller: _noteCtrl,
+                  hint: 'Para qué es, cómo piensas lograrla…',
+                  stacked: true,
+                  maxLines: 4,
+                  maxLength: kGoalNoteMaxLength,
+                ),
+              ],
+            ),
+            VxFormSection(
+              title: 'Ícono',
+              children: [
+                VxIconChoices(
+                  icons: icons,
+                  selected: _icon,
+                  color: color,
+                  onChanged: (ic) => setState(() => _icon = ic),
+                ),
+              ],
+            ),
+            VxFormSection(
+              title: 'Color',
+              children: [
+                VxColorChoices(
+                  colors: colors,
+                  selected: color,
+                  onChanged: (col) => setState(() => _color = col),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
 
-class _GoalTextField extends StatelessWidget {
-  const _GoalTextField(this.ctrl, this.hint, this.icon, {this.numeric = false});
-  final TextEditingController ctrl;
-  final String hint;
-  final IconData icon;
-  final bool numeric;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.04),
-        borderRadius: BorderRadius.circular(AppSpacing.cardRadius),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.08), width: 0.5),
-      ),
-      child: TextField(
-        controller: ctrl,
-        keyboardType: numeric
-            ? const TextInputType.numberWithOptions(decimal: true)
-            : null,
-        style: AppTypography.bodyM.copyWith(color: context.colors.textPrimary),
-        decoration: InputDecoration(
-          hintText: hint,
-          hintStyle: AppTypography.bodyM.copyWith(color: context.colors.textTertiary),
-          prefixIcon: Icon(icon, size: 16, color: context.colors.textTertiary),
-          border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.lg, vertical: AppSpacing.md),
-        ),
-      ),
-    );
-  }
+/// An amount as plain editable text: no decimals when whole, else cents.
+String _plainAmount(double v) {
+  final r = roundCash(v);
+  return r == r.truncateToDouble()
+      ? r.toStringAsFixed(0)
+      : r.toStringAsFixed(2);
 }
 
 // ── Background ────────────────────────────────────────────────────────────────
 
 class _GoalsBg extends StatelessWidget {
+  const _GoalsBg();
+
   @override
-  Widget build(BuildContext context) {
-    return Positioned.fill(
-      child: Stack(
-        children: [
-          Container(color: context.colors.background),
-          Positioned(
-            top: -120,
-            left: -60,
-            child: Container(
-              width: 300,
-              height: 300,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    AppColors.emerald.withValues(alpha: 0.08),
-                    Colors.transparent,
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: 100,
-            right: -80,
-            child: Container(
-              width: 240,
-              height: 240,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    AppColors.petroleum.withValues(alpha: 0.10),
-                    Colors.transparent,
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => const VxPageBackground();
 }

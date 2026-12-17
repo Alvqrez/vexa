@@ -9,6 +9,7 @@ import '../../../../core/constants/app_spacing.dart';
 import '../../../../core/providers/settings_provider.dart';
 import '../providers/cashflow_projection_provider.dart';
 import 'coach_charts.dart';
+import '../../../../shared/design_system/vx_components.dart';
 
 /// "Si continúas así, ¿cómo se verá tu dinero?"
 /// Proyección de saldo a 30/60/90 días con desglose de ingresos,
@@ -49,15 +50,16 @@ class _CashflowProjectionSectionState
           padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
           child: Row(
             children: [
-              Icon(Icons.timeline_rounded,
-                  size: 22, color: c.textTertiary),
+              Icon(Icons.timeline_rounded, size: 22, color: c.textTertiary),
               const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Text(
                   'Registra algunos movimientos y aquí verás cómo se '
                   'proyecta tu dinero en los próximos meses.',
-                  style: AppTypography.bodyS
-                      .copyWith(color: c.textTertiary, height: 1.5),
+                  style: AppTypography.bodyS.copyWith(
+                    color: c.textTertiary,
+                    height: 1.5,
+                  ),
                 ),
               ),
             ],
@@ -91,12 +93,14 @@ class _CashflowProjectionSectionState
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 180),
                     margin: EdgeInsets.only(right: i < 2 ? AppSpacing.sm : 0),
-                    padding:
-                        const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.sm,
+                    ),
                     decoration: BoxDecoration(
                       color: sel ? AppColors.emeraldSurface : c.glass,
-                      borderRadius:
-                          BorderRadius.circular(AppSpacing.pillRadius),
+                      borderRadius: BorderRadius.circular(
+                        AppSpacing.pillRadius,
+                      ),
                       border: Border.all(
                         color: sel
                             ? AppColors.emerald.withValues(alpha: 0.4)
@@ -105,13 +109,13 @@ class _CashflowProjectionSectionState
                       ),
                     ),
                     alignment: Alignment.center,
-                    child: Text('$d días',
-                        style: AppTypography.labelM.copyWith(
-                          color:
-                              sel ? AppColors.emerald : c.textTertiary,
-                          fontWeight:
-                              sel ? FontWeight.w700 : FontWeight.w500,
-                        )),
+                    child: Text(
+                      '$d días',
+                      style: AppTypography.labelM.copyWith(
+                        color: sel ? AppColors.emerald : c.textTertiary,
+                        fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
+                      ),
+                    ),
                   ),
                 ),
               );
@@ -127,17 +131,18 @@ class _CashflowProjectionSectionState
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Saldo proyectado en $days días',
-                        style: AppTypography.labelS
-                            .copyWith(color: c.textTertiary)),
+                    Text(
+                      'Saldo proyectado en $days días',
+                      style: AppTypography.labelS.copyWith(
+                        color: c.textTertiary,
+                      ),
+                    ),
                     const SizedBox(height: 4),
                     Text(
                       _fmt(window.projectedBalance, currency),
                       style: AppTypography.headingM.copyWith(
                         color: window.projectedBalance >= 0
-                            ? (positive
-                                ? AppColors.emerald
-                                : AppColors.warning)
+                            ? (positive ? AppColors.emerald : AppColors.warning)
                             : AppColors.negative,
                         fontSize: 28,
                         fontWeight: FontWeight.w800,
@@ -148,13 +153,14 @@ class _CashflowProjectionSectionState
               ),
               Container(
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 10, vertical: 5),
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
                   color: positive
                       ? AppColors.emeraldSurface
                       : AppColors.negativeSurface,
-                  borderRadius:
-                      BorderRadius.circular(AppSpacing.pillRadius),
+                  borderRadius: BorderRadius.circular(AppSpacing.pillRadius),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -164,16 +170,14 @@ class _CashflowProjectionSectionState
                           ? Icons.trending_up_rounded
                           : Icons.trending_down_rounded,
                       size: 13,
-                      color: positive
-                          ? AppColors.emerald
-                          : AppColors.negative,
+                      color: positive ? AppColors.emerald : AppColors.negative,
                     ),
                     const SizedBox(width: 4),
                     Text(
                       _fmt(
-                          window.projectedBalance -
-                              projection.currentBalance,
-                          currency),
+                        window.projectedBalance - projection.currentBalance,
+                        currency,
+                      ),
                       style: AppTypography.labelM.copyWith(
                         color: positive
                             ? AppColors.emerald
@@ -236,17 +240,16 @@ class _CashflowProjectionSectionState
           if (projection.activeGoalsTarget > 0) ...[
             Padding(
               padding: const EdgeInsets.only(top: AppSpacing.sm),
-              child: Divider(
-                  height: 1, thickness: 0.5, color: c.glassBorder),
+              child: Divider(height: 1, thickness: 0.5, color: c.glassBorder),
             ),
             _BreakdownRow(
               icon: Icons.flag_outlined,
               color: AppColors.petroleum,
               label: 'Metas activas (por completar)',
               value: _fmt(
-                  projection.activeGoalsTarget -
-                      projection.activeGoalsSaved,
-                  currency),
+                projection.activeGoalsTarget - projection.activeGoalsSaved,
+                currency,
+              ),
             ),
           ],
         ],
@@ -274,24 +277,21 @@ class _BreakdownRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
         children: [
-          Container(
-            width: 26,
-            height: 26,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Icon(icon, size: 13, color: color),
-          ),
+          VxGlyph(icon, color: color, size: 26),
           const SizedBox(width: AppSpacing.md),
           Expanded(
-            child: Text(label,
-                style:
-                    AppTypography.labelM.copyWith(color: c.textSecondary)),
+            child: Text(
+              label,
+              style: AppTypography.labelM.copyWith(color: c.textSecondary),
+            ),
           ),
-          Text(value,
-              style: AppTypography.labelL.copyWith(
-                  color: c.textPrimary, fontWeight: FontWeight.w600)),
+          Text(
+            value,
+            style: AppTypography.labelL.copyWith(
+              color: c.textPrimary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ],
       ),
     );
@@ -307,7 +307,9 @@ class _ProjectionChart extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final spots = List.generate(
-        balances.length, (i) => FlSpot(i.toDouble(), balances[i]));
+      balances.length,
+      (i) => FlSpot(i.toDouble(), balances[i]),
+    );
     var minY = balances.reduce((a, b) => a < b ? a : b);
     var maxY = balances.reduce((a, b) => a > b ? a : b);
     if ((maxY - minY).abs() < 1) {
@@ -333,35 +335,46 @@ class _ProjectionChart extends StatelessWidget {
           show: true,
           drawVerticalLine: false,
           horizontalInterval: (maxY - minY) / 3,
-          getDrawingHorizontalLine: (_) => FlLine(
-            color: c.glassBorder,
-            strokeWidth: 0.5,
-          ),
+          getDrawingHorizontalLine: (_) =>
+              FlLine(color: c.glassBorder, strokeWidth: 0.5),
         ),
         borderData: FlBorderData(show: false),
         titlesData: FlTitlesData(
-          leftTitles:
-              const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-          rightTitles:
-              const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-          topTitles:
-              const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+          leftTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
+          rightTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
+          topTitles: const AxisTitles(
+            sideTitles: SideTitles(showTitles: false),
+          ),
           bottomTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
               reservedSize: 22,
               interval: ((balances.length - 1) / 3).floorToDouble().clamp(
-                  1, double.infinity),
+                1,
+                double.infinity,
+              ),
               getTitlesWidget: (value, meta) {
                 final d = value.toInt();
                 if (d == 0) {
-                  return Text('Hoy',
-                      style: AppTypography.labelS.copyWith(
-                          color: AppColors.emerald, fontSize: 9));
+                  return Text(
+                    'Hoy',
+                    style: AppTypography.labelS.copyWith(
+                      color: AppColors.emerald,
+                      fontSize: 9,
+                    ),
+                  );
                 }
-                return Text('+${d}d',
-                    style: AppTypography.labelS
-                        .copyWith(color: c.textTertiary, fontSize: 9));
+                return Text(
+                  '+${d}d',
+                  style: AppTypography.labelS.copyWith(
+                    color: c.textTertiary,
+                    fontSize: 9,
+                  ),
+                );
               },
             ),
           ),
@@ -370,11 +383,15 @@ class _ProjectionChart extends StatelessWidget {
           touchTooltipData: LineTouchTooltipData(
             getTooltipColor: (_) => c.cardElevated,
             getTooltipItems: (touched) => touched
-                .map((s) => LineTooltipItem(
-                      'Día +${s.x.toInt()}\n$currency${s.y.toStringAsFixed(0)}',
-                      AppTypography.labelM.copyWith(
-                          color: lineColor, fontWeight: FontWeight.w600),
-                    ))
+                .map(
+                  (s) => LineTooltipItem(
+                    'Día +${s.x.toInt()}\n$currency${s.y.toStringAsFixed(0)}',
+                    AppTypography.labelM.copyWith(
+                      color: lineColor,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                )
                 .toList(),
           ),
         ),

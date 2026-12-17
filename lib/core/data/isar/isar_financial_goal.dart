@@ -12,6 +12,13 @@ class IsarFinancialGoal {
   late int colorValue;
   late double current;
   late double target;
+
+  /// Source of truth since money migration v1 (integer cents).
+  int? currentCents;
+  int? targetCents;
   late DateTime deadline;
   late bool completed;
+
+  /// Free-text note (added Dec 2026; null on older rows).
+  String? note;
 }

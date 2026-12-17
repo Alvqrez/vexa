@@ -3,6 +3,7 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/vexa_colors_ext.dart';
 import '../../../../core/constants/app_spacing.dart';
 import '../../domain/models/financial_tip.dart';
+import '../../../../shared/design_system/vx_components.dart';
 
 class TipDetailPage extends StatelessWidget {
   const TipDetailPage({super.key, required this.tip});
@@ -35,11 +36,8 @@ class TipDetailPage extends StatelessWidget {
                         height: 36,
                         decoration: BoxDecoration(
                           color: c.glass,
-                          borderRadius: BorderRadius.circular(11),
-                          border: Border.all(
-                            color: c.glassBorder,
-                            width: 0.5,
-                          ),
+                          borderRadius: BorderRadius.circular(AppRadii.sm),
+                          border: Border.all(color: c.glassBorder, width: 0.5),
                         ),
                         child: Icon(
                           Icons.arrow_back_rounded,
@@ -90,15 +88,7 @@ class TipDetailPage extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 56,
-                      height: 56,
-                      decoration: BoxDecoration(
-                        color: color.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Icon(tip.category.icon, size: 28, color: color),
-                    ),
+                    VxGlyph(tip.category.icon, color: color, size: 56),
                     const SizedBox(height: AppSpacing.lg),
                     Text(
                       tip.title,
@@ -191,7 +181,7 @@ class _StepTile extends StatelessWidget {
             margin: const EdgeInsets.only(top: 2),
             decoration: BoxDecoration(
               color: color.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(AppRadii.xs),
             ),
             child: Center(
               child: Text(

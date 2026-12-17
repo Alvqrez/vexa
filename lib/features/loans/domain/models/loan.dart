@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/money/cash_money.dart';
 
 enum LoanType { lentByMe, borrowedByMe }
 
@@ -36,9 +37,14 @@ class Loan {
   final Color color;
   final String? note;
 
-  double get remainingAmount =>
-      (amount - paidAmount).clamp(0.0, double.infinity);
-  // Allow tolerance of 1 cent for floating point precision
+  /// Exact in cents; never negative.
+  double get remainingAmount {
+    final r = subtractCash(amount, paidAmount);
+    return r < 0 ? 0.0 : r;
+  }
+
+  /// Business rule kept from before the cents migration: a remainder of one
+  /// cent or less counts as settled (e.g. 3 × 33.33 paid on 100.00).
   bool get isSettled => remainingAmount <= 0.01;
   double get progressFraction =>
       amount > 0 ? (paidAmount / amount).clamp(0.0, 1.0) : 0.0;
