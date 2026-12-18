@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -113,17 +114,23 @@ class _IntelligenceConnectionSheetState
           title: 'Dirección',
           help: const VxHelp(
             'Dirección',
-            'La dirección donde corre el servicio, por ejemplo '
-                'http://192.168.1.20:8000 en tu red local. En el emulador de '
-                'Android usa http://10.0.2.2:8000. Los servidores públicos '
-                'requieren https://.',
+            kReleaseMode
+                ? 'La dirección https:// de tu servicio, por ejemplo la que te '
+                      'da Tailscale: https://tu-pc.tu-red.ts.net. Esta versión '
+                      'de la app no acepta http://.'
+                : 'La dirección donde corre el servicio, por ejemplo '
+                      'http://192.168.1.20:8000 en tu red local. En el '
+                      'emulador de Android usa http://10.0.2.2:8000. Los '
+                      'servidores públicos requieren https://.',
           ),
           children: [
             VxGlassField(
               fieldKey: const Key('intel-url'),
               controller: _url,
               icon: Icons.dns_outlined,
-              hint: 'http://192.168.1.20:8000',
+              hint: kReleaseMode
+                  ? 'https://tu-pc.tu-red.ts.net'
+                  : 'http://192.168.1.20:8000',
               keyboardType: TextInputType.url,
               plain: true,
               enabled: !_busy,

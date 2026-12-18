@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vexa_finance/features/intelligence/presentation/pages/intelligence_page.dart';
 import 'package:vexa_finance/core/data/local_prefs_service.dart';
 import 'package:vexa_finance/core/network/http_lite_types.dart';
 import 'package:vexa_finance/features/intelligence/data/intelligence_api.dart';
@@ -27,6 +28,13 @@ Future<void> _settle(ProviderContainer c) async {
 }
 
 void main() {
+  test('release setup steps only suggest an address the app accepts', () {
+    final steps = intelligenceSetupSteps(release: true);
+    expect(steps, isNot(contains('http://')));
+    final url = steps.split('\n').last;
+    expect(validateServiceUrl(url, allowCleartext: false), isNull);
+  });
+
   group('validateServiceUrl', () {
     final valid = [
       'http://10.0.2.2:8000',

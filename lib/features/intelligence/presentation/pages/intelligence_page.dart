@@ -1,4 +1,5 @@
 import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_spacing.dart';
@@ -176,10 +177,7 @@ class _NotConfigured extends StatelessWidget {
         const SizedBox(height: AppSpacing.sm),
         VxSurface(
           child: Text(
-            'cd intelligence_service\n'
-            'uvicorn vexa_intel.api:app --host 0.0.0.0 --port 8000\n\n'
-            '# Emulador Android → http://10.0.2.2:8000\n'
-            '# Teléfono en tu Wi-Fi → http://<IP de tu PC>:8000',
+            intelligenceSetupSteps(release: kReleaseMode),
             style: AppTypography.monoS.copyWith(
               color: c.textPrimary,
               height: 1.6,
@@ -187,7 +185,11 @@ class _NotConfigured extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.md),
-        const VxNote('Guía completa en intelligence_service/README.md.'),
+        const VxNote(
+          kReleaseMode
+              ? 'Guía completa en docs/intelligence/GUIA_APK_RELEASE.md.'
+              : 'Guía completa en intelligence_service/README.md.',
+        ),
       ],
     );
   }
@@ -852,3 +854,22 @@ class _ConnectionChip extends ConsumerWidget {
     );
   }
 }
+
+/// Commands shown while no service is configured. Release builds only accept
+/// https://, so they must never suggest a LAN http:// address.
+String intelligenceSetupSteps({required bool release}) => release
+    ? '# 1. En tu PC, inicia el servicio\n'
+          'cd intelligence_service\n'
+          'source .venv/Scripts/activate\n'
+          'VEXA_INTEL_TOKEN=tu-token \\\n'
+          '  uvicorn vexa_intel.api:app --port 8000\n\n'
+          '# 2. Dale una dirección https (Tailscale)\n'
+          'tailscale serve --bg 8000\n\n'
+          '# 3. Aquí, en Conectar servicio\n'
+          'https://tu-pc.tu-red.ts.net'
+    : 'cd intelligence_service\n'
+          'source .venv/Scripts/activate\n'
+          'uvicorn vexa_intel.api:app --port 8000\n\n'
+          '# Emulador Android → http://10.0.2.2:8000\n'
+          '# Teléfono: adb reverse tcp:8000 tcp:8000\n'
+          '#   y usa http://127.0.0.1:8000';
